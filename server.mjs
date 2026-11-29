@@ -1,4 +1,4 @@
-// Mini static server voor de converter. Alles draait in de browser;
+// Mini static server voor de gebouwde converter (dist/, na npm run build). Alles draait in de browser;
 // deze server levert enkel de bestanden (met juiste MIME-types voor .wasm/.mjs).
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
@@ -6,7 +6,7 @@ import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const PORT = Number(process.env.PORT) || 4390;
-const ROOT = fileURLToPath(new URL('./public/', import.meta.url));
+const ROOT = fileURLToPath(new URL('./dist/', import.meta.url));
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -31,7 +31,7 @@ createServer(async (req, res) => {
     res.writeHead(200, {
       'Content-Type': MIME[extname(file)] || 'application/octet-stream',
       'Content-Length': info.size,
-      'Cache-Control': path.startsWith('/vendor/') ? 'public, max-age=86400' : 'no-cache',
+      'Cache-Control': (path.startsWith('/vendor/') || path.startsWith('/assets/')) ? 'public, max-age=86400' : 'no-cache',
     });
     res.end(await readFile(file));
   } catch (err) {
