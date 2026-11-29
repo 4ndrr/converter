@@ -1,5 +1,5 @@
-// Vertalingen. Een taal toevoegen = een blok met dezelfde sleutels toevoegen aan STRINGS
-// en de naam aan LANGS. Ontbrekende sleutels vallen terug op Engels.
+// Translations. To add a language, add a block with the same keys to STRINGS
+// and its name to LANGS. Missing keys fall back to English.
 
 export const LANGS: Record<string, string> = {
   en: 'English',

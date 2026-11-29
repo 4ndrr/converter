@@ -1,5 +1,5 @@
-// Mini static server voor de gebouwde converter (dist/, na npm run build). Alles draait in de browser;
-// deze server levert enkel de bestanden (met juiste MIME-types voor .wasm/.mjs).
+// Tiny static server for the built converter (dist/, after npm run build). Everything runs in the browser;
+// this server only serves the files (with correct MIME types for .wasm/.mjs).
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
@@ -36,8 +36,8 @@ createServer(async (req, res) => {
     res.end(await readFile(file));
   } catch (err) {
     res.writeHead(err.code === 'ENOENT' ? 404 : 403, { 'Content-Type': 'text/plain' });
-    res.end(err.code === 'ENOENT' ? 'Niet gevonden' : 'Verboden');
+    res.end(err.code === 'ENOENT' ? 'Not found' : 'Forbidden');
   }
 }).listen(PORT, '127.0.0.1', () => {
-  console.log(`Converter draait op http://localhost:${PORT}`);
+  console.log(`Converter running at http://localhost:${PORT}`);
 });

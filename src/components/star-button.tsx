@@ -2,8 +2,8 @@
   From Uiverse.io by elijahgummer - https://uiverse.io/elijahgummer/unlucky-rattlesnake-65
   MIT License, Copyright (c) elijahgummer (Elijah W Gummer)
 
-  Aangepast: <a> i.p.v. <button> (het is een link), echte stertelling i.p.v. vaste "11",
-  en logo/tekst volgen de voorgrondkleur zodat ze ook in het lichte thema zichtbaar zijn.
+  Adapted: <a> instead of <button> (it's a link), the real star count instead of a fixed "11",
+  and the logo/label follow the foreground color so they stay visible in the light theme.
 */
 import { useEffect, useState } from 'react'
 import { useI18n } from '@/lib/i18n'

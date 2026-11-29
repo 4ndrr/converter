@@ -1,7 +1,7 @@
 {
   "name": "converter",
   "version": "1.0.0",
-  "description": "All-in-1 bestandsconverter in de browser",
+  "description": "All-in-one file converter that runs entirely in your browser",
   "scripts": {
     "dev": "vite --port 4390 --strictPort",
     "build": "tsc -b && vite build",

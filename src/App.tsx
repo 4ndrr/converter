@@ -17,10 +17,10 @@ import { useI18n } from '@/lib/i18n'
 import { DEFAULT_OPTIONS, type Item, type Kind, type Options } from '@/lib/types'
 
 const OPTS_KEY = 'converter-opts'
-/** Leest opgeslagen instellingen; oudere versies bewaarden getallen als tekst, dus alles wordt gecontroleerd. */
+/** Reads saved settings; older versions stored numbers as strings, so every value is validated. */
 function loadOptions(): Options {
   let saved: Record<string, unknown> = {}
-  try { saved = JSON.parse(localStorage.getItem(OPTS_KEY) || '{}') } catch { /* negeren */ }
+  try { saved = JSON.parse(localStorage.getItem(OPTS_KEY) || '{}') } catch { /* ignore */ }
   const num = (k: keyof Options, allowed: number[]) => {
     const v = Number(saved[k])
     return allowed.includes(v) ? v : (DEFAULT_OPTIONS[k] as number)
@@ -40,7 +40,7 @@ const isPending = (i: Item) => isConvertible(i) && (i.status === 'ready' || i.st
 
 let nextId = 1
 
-/** Knop met tekst; op smalle schermen alleen het icoon, met tooltip. */
+/** Button with a label; on narrow screens only the icon, with a tooltip. */
 function IconLabelButton({ icon, label, variant = 'outline', ...props }: {
   icon: ReactNode
   label: string
@@ -70,13 +70,13 @@ export default function App() {
   itemsRef.current = items
   const cancelRef = useRef(false)
 
-  useEffect(() => { try { localStorage.setItem(OPTS_KEY, JSON.stringify(opts)) } catch { /* negeren */ } }, [opts])
+  useEffect(() => { try { localStorage.setItem(OPTS_KEY, JSON.stringify(opts)) } catch { /* ignore */ } }, [opts])
 
   const patch = useCallback((id: number, p: Partial<Item>) => {
     setItems((list) => list.map((i) => (i.id === id ? { ...i, ...p } : i)))
   }, [])
 
-  // ---------- Toevoegen / verwijderen ----------
+  // ---------- Adding / removing ----------
   const addFiles = useCallback((files: File[]) => {
     const added = files.map((file): Item => {
       const ext = extOf(file.name) || (file.type.split('/')[1] || '').replace('jpeg', 'jpg')
@@ -116,7 +116,7 @@ export default function App() {
       : { ...i, target, ...(i.status === 'done' || i.status === 'error' ? { status: 'ready', result: undefined } : {}) })))
   }
 
-  // ---------- Slepen en plakken overal op de pagina ----------
+  // ---------- Drag & drop and paste anywhere on the page ----------
   useEffect(() => {
     let depth = 0
     const enter = (e: DragEvent) => { e.preventDefault(); if (depth++ === 0) setDragging(true) }
@@ -146,7 +146,7 @@ export default function App() {
     }
   }, [addFiles])
 
-  // ---------- Converteren ----------
+  // ---------- Converting ----------
   const ctxFor = (id: number) => ({
     t,
     onProgress: (p: number | null) => patch(id, { progress: p }),
@@ -218,7 +218,7 @@ export default function App() {
 
   const stop = () => { cancelRef.current = true; killFFmpeg() }
 
-  // ---------- Afgeleide waarden ----------
+  // ---------- Derived values ----------
   const convertible = items.filter(isConvertible)
   const todo = convertible.filter(isPending).length
   const done = items.filter((i) => i.status === 'done')

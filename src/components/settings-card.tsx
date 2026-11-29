@@ -43,7 +43,7 @@ export function SettingsCard({ opts, onChange }: { opts: Options; onChange: (o: 
   })
   const toggle = (v: boolean) => {
     setOpen(v)
-    try { localStorage.setItem(OPEN_KEY, v ? '1' : '') } catch { /* negeren */ }
+    try { localStorage.setItem(OPEN_KEY, v ? '1' : '') } catch { /* ignore */ }
   }
   const set = <K extends keyof Options>(k: K, v: Options[K]) => onChange({ ...opts, [k]: v })
 

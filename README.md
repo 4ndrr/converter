@@ -1,36 +1,41 @@
 # Converter
 
-All-in-1 bestandsconverter die volledig in de browser draait (niets wordt geüpload).
-Gebouwd met React, Vite, Tailwind CSS en [shadcn/ui](https://ui.shadcn.com).
+An all-in-one file converter that runs entirely in your browser. Nothing is uploaded.
+Built with React, Vite, Tailwind CSS and [shadcn/ui](https://ui.shadcn.com).
 
-| Invoer | Uitvoer |
+| Input | Output |
 |---|---|
-| Afbeelding (HEIC, JPG, PNG, WebP, AVIF, GIF, SVG, TIFF, BMP, ICO) | JPG, PNG, WebP, PDF (GIF ook → MP4/WebM) |
+| Image (HEIC, JPG, PNG, WebP, AVIF, GIF, SVG, TIFF, BMP, ICO) | JPG, PNG, WebP, PDF (GIF also → MP4/WebM) |
 | Video (MP4, MOV, MKV, WebM, AVI, …) | MP4, MOV, WebM, GIF, MP3, WAV, M4A |
 | Audio (MP3, WAV, M4A, FLAC, OGG, OPUS, AIFF, …) | MP3, WAV, M4A, OGG, FLAC, OPUS |
-| PDF | PNG/JPG per pagina (ZIP bij meerdere), TXT |
+| PDF | PNG/JPG per page (ZIP for multiple pages), TXT |
 | Word (DOCX) | HTML, TXT, Markdown |
 
-Extra: meerdere afbeeldingen/PDF's combineren tot één PDF, alles als ZIP downloaden,
-meldingen bij voltooiing, licht/donker/systeem-thema, en vijf talen (EN, NL, FR, DE, ES).
+Also: merge several images/PDFs into one PDF, download everything as a ZIP,
+notifications when conversions finish, light/dark/system theme, and five languages
+(English, Dutch, French, German, Spanish).
 
-## Starten
+## Getting started
 
-Dubbelklik `Converter.command` (bouwt en opent http://localhost:4390), of:
+On macOS, double-click `Converter.command` (it builds the app and opens http://localhost:4390), or:
 
 ```bash
-npm install     # eenmalig; kopieert ook de ffmpeg-core naar public/vendor
-npm run dev     # ontwikkelen met hot reload op http://localhost:4390
-npm run build   # productieversie in dist/
-npm start       # dist/ serveren op http://localhost:4390
+npm install     # once; also copies the ffmpeg core to public/vendor
+npm run dev     # develop with hot reload at http://localhost:4390
+npm run build   # production build in dist/
+npm start       # serve dist/ at http://localhost:4390
 ```
 
-## Structuur
+## Project structure
 
-- `src/lib/engine.js` — alle conversielogica (canvas, ffmpeg.wasm, pdf.js, pdf-lib, heic2any, mammoth, JSZip)
-- `src/App.tsx` — wachtrij, converteren, combineren, slepen/plakken
-- `src/components/` — eigen componenten; `ui/` bevat de shadcn-componenten
-- `src/components/star-button.tsx` — "Star on GitHub"-knop van [Uiverse](https://uiverse.io/elijahgummer/unlucky-rattlesnake-65) (MIT)
-- `src/lib/strings.ts` — vertalingen; een taal toevoegen = een blok kopiëren en vertalen
+- `src/lib/engine.js` — all conversion logic (canvas, ffmpeg.wasm, pdf.js, pdf-lib, heic2any, mammoth, JSZip)
+- `src/App.tsx` — queue, converting, merging, drag & drop and paste
+- `src/components/` — app components; `ui/` contains the shadcn/ui components
+- `src/components/star-button.tsx` — "Star on GitHub" button from [Uiverse](https://uiverse.io/elijahgummer/unlucky-rattlesnake-65) (MIT)
+- `src/lib/strings.ts` — translations; to add a language, copy a block and translate it
 
-Video/audio gebruikt ffmpeg.wasm (single-thread): werkt prima, maar lange video's zijn trager dan native ffmpeg.
+## Limitations
+
+- Video and audio use ffmpeg.wasm (single-threaded). It works well, but long videos convert more slowly than with native ffmpeg.
+- DOCX → PDF is not possible in the browser.
+- AVIF output depends on whether your browser can encode AVIF.

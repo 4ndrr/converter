@@ -131,7 +131,7 @@
     @apply font-sans;
     }
 }
-/* Regenboog-animatie voor de Uiverse "Star on GitHub"-knop */
+/* Rainbow animation for the Uiverse "Star on GitHub" button */
 @theme {
   --animate-rainbow: rainbow var(--speed, 2s) infinite linear;
   @keyframes rainbow {

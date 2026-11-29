@@ -11,11 +11,11 @@ export type Item = {
   kind: Kind | null
   target: string
   status: Status
-  /** 0..1, of null voor "bezig maar onbekend hoe ver" */
+  /** 0..1, or null for "working, progress unknown" */
   progress: number | null
   result?: Result
   error?: string
-  /** object-URL voor een miniatuur (alleen afbeeldingen die de browser zelf kan tonen) */
+  /** object URL for a thumbnail (only images the browser can display natively) */
   preview?: string
 }
 

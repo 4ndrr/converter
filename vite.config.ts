@@ -8,9 +8,9 @@ export default defineConfig({
   resolve: {
     alias: { '@': path.resolve(__dirname, './src') },
   },
-  // ffmpeg.wasm start zijn eigen worker via new URL(..., import.meta.url); niet voorbundelen.
+  // ffmpeg.wasm starts its own worker via new URL(..., import.meta.url); don't pre-bundle it.
   optimizeDeps: { exclude: ['@ffmpeg/ffmpeg', '@ffmpeg/util'] },
   worker: { format: 'es' },
-  // heic2any, mammoth en de pdf.js-worker zijn groot maar worden pas geladen als je ze nodig hebt.
+  // heic2any, mammoth and the pdf.js worker are large but only load when needed.
   build: { chunkSizeWarningLimit: 1500 },
 })

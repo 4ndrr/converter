@@ -1,10 +1,10 @@
-// Conversie-engine: alles draait in de browser.
-//   afbeeldingen → canvas (+ heic2any voor HEIC), video/audio → ffmpeg.wasm,
+// Conversion engine: everything runs in the browser.
+//   images → canvas (+ heic2any for HEIC), video/audio → ffmpeg.wasm,
 //   PDF → pdf.js / pdf-lib, DOCX → mammoth, ZIP → JSZip.
-// De UI geeft een ctx mee: { t, onProgress(p | null), isCancelled(), onEngine(msg) }.
+// The UI passes a ctx: { t, onProgress(p | null), isCancelled(), onEngine(msg) }.
 import { FFmpeg } from '@ffmpeg/ffmpeg';
 
-// ---------- Formaten ----------
+// ---------- Formats ----------
 export const KINDS = {
   image: {
     in: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'avif', 'svg', 'heic', 'heif', 'tif', 'tiff', 'ico'],
@@ -119,7 +119,7 @@ function getFFmpeg(ctx) {
   }
   return ffP;
 }
-/** Breekt een lopende ffmpeg-opdracht af (de engine wordt bij de volgende keer opnieuw geladen). */
+/** Aborts a running ffmpeg job (the engine is reloaded on next use). */
 export function killFFmpeg() {
   if (ffP && ffBusy) {
     ffP.then((ff) => ff.terminate()).catch(() => {});
@@ -166,7 +166,7 @@ async function runFFmpeg(ctx, id, input, inExt, args, outExt, { progress = true 
 function avArgs(target, o, t) {
   const crf = { high: 20, normal: 23, small: 28 }[o.vidQ];
   const ab = `${o.audBr}k`;
-  // libx264 eist even afmetingen
+  // libx264 requires even dimensions
   const scale = o.vidRes ? `scale=-2:'min(${o.vidRes},ih)'` : 'scale=trunc(iw/2)*2:trunc(ih/2)*2';
   switch (target) {
     case 'mp4':
@@ -194,7 +194,7 @@ function avArgs(target, o, t) {
   throw new Error(t('errUnknownTarget', { fmt: target }));
 }
 
-// ---------- Afbeeldingen ----------
+// ---------- Images ----------
 function loadImg(blob, t) {
   return new Promise((res, rej) => {
     const url = URL.createObjectURL(blob);
@@ -207,10 +207,10 @@ function loadImg(blob, t) {
 async function decodeImage(item, ctx) {
   const { file, ext } = item;
   if (NATIVE_IMG.includes(ext)) {
-    try { return await loadImg(file, ctx.t); } catch { /* val terug op ffmpeg */ }
+    try { return await loadImg(file, ctx.t); } catch { /* fall back to ffmpeg */ }
   }
   if (ext === 'heic' || ext === 'heif') {
-    try { return await loadImg(file, ctx.t); } catch { /* Safari kan het native, anders: */ }
+    try { return await loadImg(file, ctx.t); } catch { /* Safari decodes it natively; otherwise: */ }
     const heic2any = await loadHeic();
     let png = await heic2any({ blob: file, toType: 'image/png' });
     if (Array.isArray(png)) png = png[0];
@@ -245,13 +245,13 @@ async function imageToPdfPage(pdf, item, o, ctx) {
   const canvas = drawImage(img, o.imgMax, jpgOk ? '#fff' : null);
   const bytes = new Uint8Array(await (await toBlob(canvas, jpgOk ? 'image/jpeg' : 'image/png', 0.92, ctx.t)).arrayBuffer());
   const embedded = jpgOk ? await pdf.embedJpg(bytes) : await pdf.embedPng(bytes);
-  // 1 px = 0,75 pt (96 dpi); PDF-pagina's mogen max. 14400 pt zijn
+  // 1 px = 0.75 pt (96 dpi); PDF pages may be at most 14400 pt
   const s = Math.min(0.75, 14400 / Math.max(canvas.width, canvas.height));
   const page = pdf.addPage([canvas.width * s, canvas.height * s]);
   page.drawImage(embedded, { x: 0, y: 0, width: canvas.width * s, height: canvas.height * s });
 }
 
-// ---------- Converteren ----------
+// ---------- Converting ----------
 /**
  * @param {{id: number, file?: File, name: string, ext: string, kind: string | null, target: string}} item
  * @param {{imgQ: number, imgMax: number, vidRes: number, vidQ: string, audBr: number, pdfDpi: number}} o
@@ -340,7 +340,7 @@ img{max-width:100%}table{border-collapse:collapse}td,th{border:1px solid #ccc;pa
   throw new Error(t('errUnsupported'));
 }
 
-/** Voegt afbeeldingen en PDF's (in volgorde) samen tot één PDF. */
+/** Merges images and PDFs (in order) into a single PDF. */
 export async function combineToPdf(sources, o, ctx) {
   const { PDFDocument } = await pdfLib();
   const pdf = await PDFDocument.create();

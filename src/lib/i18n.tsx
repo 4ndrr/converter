@@ -12,7 +12,7 @@ function initialLang() {
   try {
     const saved = localStorage.getItem(KEY)
     if (saved && STRINGS[saved]) return saved
-  } catch { /* geen opslag: standaard Engels */ }
+  } catch { /* no storage: default to English */ }
   return 'en'
 }
 
@@ -21,7 +21,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   const setLang = useCallback((l: string) => {
     if (!STRINGS[l]) return
     setLangState(l)
-    try { localStorage.setItem(KEY, l) } catch { /* negeren */ }
+    try { localStorage.setItem(KEY, l) } catch { /* ignore */ }
   }, [])
   const t = useCallback<TFn>((key, vars = {}) => {
     const s = STRINGS[lang]?.[key] ?? STRINGS.en[key] ?? key
@@ -34,6 +34,6 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 
 export function useI18n() {
   const v = useContext(Ctx)
-  if (!v) throw new Error('useI18n buiten I18nProvider')
+  if (!v) throw new Error('useI18n must be used inside I18nProvider')
   return v
 }

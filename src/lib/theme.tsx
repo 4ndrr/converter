@@ -1,5 +1,5 @@
-// Licht / donker / systeem. Zet de .dark-class op <html> (shadcn-conventie) en onthoudt de keuze.
-// index.html past het thema al toe vóór React laadt, zodat er geen flits is.
+// Light / dark / system. Sets the .dark class on <html> (shadcn convention) and remembers the choice.
+// index.html already applies the theme before React loads, so there's no flash.
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 
 export type Theme = 'light' | 'dark' | 'system'
@@ -12,7 +12,7 @@ function readTheme(): Theme {
   try {
     const v = localStorage.getItem(KEY)
     if (v === 'light' || v === 'dark' || v === 'system') return v
-  } catch { /* negeren */ }
+  } catch { /* ignore */ }
   return 'system'
 }
 
@@ -39,7 +39,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     setTheme: (t) => {
       if (t !== 'light' && t !== 'dark' && t !== 'system') return
       setThemeState(t)
-      try { localStorage.setItem(KEY, t) } catch { /* negeren */ }
+      try { localStorage.setItem(KEY, t) } catch { /* ignore */ }
     },
   }), [theme, resolvedTheme])
 
@@ -48,6 +48,6 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
 export function useTheme() {
   const v = useContext(ThemeCtx)
-  if (!v) throw new Error('useTheme buiten ThemeProvider')
+  if (!v) throw new Error('useTheme must be used inside ThemeProvider')
   return v
 }
