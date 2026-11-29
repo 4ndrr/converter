@@ -1,11 +1,11 @@
-import { CaptionsIcon, CheckIcon, DownloadIcon, PrinterIcon, FileAudioIcon, FileCodeIcon, FileIcon, FileSpreadsheetIcon, FileTextIcon, FileVideoIcon, ImageIcon, Loader2Icon, XIcon } from 'lucide-react'
+import { CaptionsIcon, CheckIcon, DownloadIcon, FilePenLineIcon, PrinterIcon, FileAudioIcon, FileCodeIcon, FileIcon, FileSpreadsheetIcon, FileTextIcon, FileVideoIcon, ImageIcon, Loader2Icon, XIcon } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Progress } from '@/components/ui/progress'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { TouchTooltip } from '@/components/touch-tooltip'
-import { fmtSize, outputsFor } from '@/lib/engine'
+import { fmtSize, needsPages, outputsFor } from '@/lib/engine'
 import { useI18n } from '@/lib/i18n'
 import { targetClass, targetLabel } from '@/lib/targets'
 import type { Item } from '@/lib/types'
@@ -29,9 +29,11 @@ type Props = {
   onPages: (pages: string) => void
   onDownload: () => void
   onRemove: () => void
+  /** opens the page editor (PDFs only) */
+  onEdit?: () => void
 }
 
-export function FileRow({ item, locked, onTarget, onPages, onDownload, onRemove }: Props) {
+export function FileRow({ item, locked, onTarget, onPages, onDownload, onRemove, onEdit }: Props) {
   const { t } = useI18n()
   const outs = outputsFor(item)
   const Icon = item.kind ? KIND_ICON[item.kind] : FileIcon
@@ -64,7 +66,10 @@ export function FileRow({ item, locked, onTarget, onPages, onDownload, onRemove 
           {item.status === 'error' && <span className="truncate text-destructive" title={item.error}>{item.error || t('failed')}</span>}
           {item.status === 'unsupported' && <span className="truncate text-destructive">{t('unsupportedFmt', { ext: item.ext || '?' })}</span>}
         </div>
-        {item.target === 'pdf-extract' && item.status !== 'busy' && (
+        {item.target === 'pdf-compress' && item.status === 'ready' && (
+          <p className="mt-1 text-xs text-muted-foreground">{t('compressHint')}</p>
+        )}
+        {needsPages(item.target) && item.status !== 'busy' && (
           <Input
             value={item.pages ?? ''}
             onChange={(e) => onPages(e.target.value)}
@@ -95,6 +100,13 @@ export function FileRow({ item, locked, onTarget, onPages, onDownload, onRemove 
       )}
 
       <div className="flex shrink-0 items-center gap-0.5">
+        {onEdit && (
+          <TouchTooltip label={t('editPages')}>
+            <Button variant="ghost" size="icon-sm" onClick={onEdit} disabled={locked || item.status === 'busy'} aria-label={t('editPages')}>
+              <FilePenLineIcon />
+            </Button>
+          </TouchTooltip>
+        )}
         {item.status === 'done' && (
           <TouchTooltip label={item.result?.print ? t('printAgain') : t('download')}>
             <Button variant="ghost" size="icon-sm" onClick={onDownload} aria-label={item.result?.print ? t('printAgain') : t('download')}>

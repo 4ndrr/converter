@@ -2,6 +2,8 @@ import { isAction } from './engine'
 import type { TFn } from './i18n'
 
 const TOOL_KEYS: Record<string, string> = {
+  'pdf-compress': 'toolCompress',
+  'pdf-delete': 'toolDelete',
   'pdf-split': 'toolSplit',
   'pdf-extract': 'toolExtract',
   'pdf-rot-r': 'toolRotR',

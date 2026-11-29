@@ -7,8 +7,10 @@ import { convertSubtitles, decodePsd, epubToHtml, extractRawPreview, htmlToText,
 
 // ---------- Formats ----------
 /** PDF operations that show up as "targets" next to the real output formats. */
-export const PDF_TOOLS = ['pdf-split', 'pdf-extract', 'pdf-rot-r', 'pdf-rot-l', 'pdf-rot-180'];
+export const PDF_TOOLS = ['pdf-compress', 'pdf-split', 'pdf-extract', 'pdf-delete', 'pdf-rot-r', 'pdf-rot-l', 'pdf-rot-180'];
 export const isTool = (target) => PDF_TOOLS.includes(target);
+/** PDF tools that need a page list ("1-3, 5") typed next to the file. */
+export const needsPages = (target) => target === 'pdf-extract' || target === 'pdf-delete';
 /** Targets that are actions (shown as words) rather than file formats (shown as "JPG"). */
 export const isAction = (target) => isTool(target) || target === 'pdf-print';
 
@@ -106,7 +108,7 @@ const check = (ctx) => { if (ctx.isCancelled()) throw new Cancelled(ctx.t('cance
 
 // ---------- Lazy libraries ----------
 let pdfjsP;
-function pdfjs() {
+export function pdfjs() {
   pdfjsP ??= Promise.all([
     import('pdfjs-dist'),
     import('pdfjs-dist/build/pdf.worker.min.mjs?url'),
@@ -411,6 +413,86 @@ export function parsePageRanges(text, count) {
   return out;
 }
 
+/**
+ * Makes a PDF smaller by re-drawing every page as a compressed JPEG (like a scan). Text is no longer
+ * selectable. When that doesn't help (text-only PDFs), a lossless re-save is tried instead.
+ */
+async function compressPdf(item, base, ctx) {
+  const DPI = 120;
+  const QUALITY = 0.62;
+  const bytes = new Uint8Array(await item.file.arrayBuffer());
+  const [lib, { PDFDocument }] = await Promise.all([pdfjs(), pdfLib()]);
+  // pdf.js hands its buffer to a worker (which empties it), so give it a copy
+  const doc = await lib.getDocument({ data: bytes.slice() }).promise;
+  const out = await PDFDocument.create();
+  try {
+    for (let i = 1; i <= doc.numPages; i++) {
+      check(ctx);
+      const page = await doc.getPage(i);
+      const size = page.getViewport({ scale: 1 }); // in points, rotation included
+      const vp = page.getViewport({ scale: DPI / 72 });
+      const c = document.createElement('canvas');
+      c.width = Math.ceil(vp.width);
+      c.height = Math.ceil(vp.height);
+      const g = c.getContext('2d');
+      g.fillStyle = '#fff';
+      g.fillRect(0, 0, c.width, c.height);
+      await page.render({ canvasContext: g, viewport: vp }).promise;
+      const jpg = await out.embedJpg(new Uint8Array(await (await toBlob(c, MIME.jpg, QUALITY, ctx.t)).arrayBuffer()));
+      c.width = c.height = 0; // free the canvas memory right away
+      out.addPage([size.width, size.height]).drawImage(jpg, { x: 0, y: 0, width: size.width, height: size.height });
+      page.cleanup();
+      ctx.onProgress((i / doc.numPages) * 0.95);
+    }
+  } finally {
+    await doc.destroy();
+  }
+  let blob = new Blob([await out.save()], { type: MIME.pdf });
+  if (blob.size >= bytes.length) {
+    const src = await PDFDocument.load(bytes, { ignoreEncryption: true });
+    blob = new Blob([await src.save({ useObjectStreams: true })], { type: MIME.pdf });
+    if (blob.size >= bytes.length) throw new Error(ctx.t('errNoSmaller'));
+  }
+  return { blob, name: `${base}-${ctx.t('suffixCompressed')}.pdf` };
+}
+
+/**
+ * Builds a new PDF from the page editor: pages in the chosen order, each with an extra rotation and
+ * optional signature stamps. Stamp positions are fractions of the page as it is shown (rotation
+ * included): u/v = left/top edge, w = width.
+ * @param {File} file
+ * @param {{index: number, rotate: number, stamps: {u: number, v: number, w: number}[]}[]} pages
+ * @param {{png: Uint8Array, aspect: number} | null} signature
+ */
+export async function buildEditedPdf(file, pages, signature) {
+  const { PDFDocument, degrees } = await pdfLib();
+  const src = await PDFDocument.load(await file.arrayBuffer(), { ignoreEncryption: true });
+  const out = await PDFDocument.create();
+  const copied = await out.copyPages(src, pages.map((p) => p.index));
+  const sig = signature && pages.some((p) => p.stamps.length) ? await out.embedPng(signature.png) : null;
+  copied.forEach((page, n) => {
+    const spec = pages[n];
+    const r = (((Math.round((page.getRotation().angle + spec.rotate) / 90) * 90) % 360) + 360) % 360;
+    page.setRotation(degrees(r));
+    out.addPage(page);
+    if (!sig) return;
+    const { x: bx, y: by, width: W, height: H } = page.getCropBox();
+    const swap = r === 90 || r === 270;
+    const dw = swap ? H : W; // size of the page as shown
+    const dh = swap ? W : H;
+    for (const s of spec.stamps) {
+      const w = s.w * dw;
+      const h = w / signature.aspect;
+      // bottom-left corner of the stamp as shown, mapped back to the unrotated page (origin bottom-left)
+      const dx = s.u * dw;
+      const dy = s.v * dh + h;
+      const [x, y] = r === 0 ? [dx, H - dy] : r === 90 ? [dy, dx] : r === 180 ? [W - dx, dy] : [W - dy, H - dx];
+      page.drawImage(sig, { x: bx + x, y: by + y, width: w, height: h, rotate: degrees(r) });
+    }
+  });
+  return new Blob([await out.save()], { type: MIME.pdf });
+}
+
 async function convertPdfTool(item, target, base, outName, ctx) {
   const { PDFDocument, degrees } = await pdfLib();
   const src = await PDFDocument.load(await item.file.arrayBuffer(), { ignoreEncryption: true });
@@ -438,6 +520,13 @@ async function convertPdfTool(item, target, base, outName, ctx) {
     for (const p of await doc.copyPages(src, pages)) doc.addPage(p);
     const label = String(item.pages).replace(/\s+/g, '').replace(/[\\/:*?"<>|]/g, '_');
     return { blob: await save(doc), name: `${base} (${label}).pdf` };
+  }
+  if (target === 'pdf-delete') {
+    const drop = new Set(parsePageRanges(item.pages, count));
+    if (!drop.size) throw new Error(ctx.t('errPages'));
+    if (drop.size >= count) throw new Error(ctx.t('errDeleteAll'));
+    for (let i = count - 1; i >= 0; i--) if (drop.has(i)) src.removePage(i);
+    return { blob: await save(src), name: outName('pdf') };
   }
   const turn = { 'pdf-rot-r': 90, 'pdf-rot-l': 270, 'pdf-rot-180': 180 }[target];
   for (const page of src.getPages()) page.setRotation(degrees((page.getRotation().angle + turn) % 360));
@@ -698,6 +787,7 @@ export async function convert(item, o, ctx) {
   const base = baseName(item.name);
   const outName = (ext) => (ext === item.ext ? `${base}-${t('suffixConverted')}.${ext}` : `${base}.${ext}`);
 
+  if (target === 'pdf-compress') return compressPdf(item, base, ctx);
   if (isTool(target)) return convertPdfTool(item, target, base, outName, ctx);
   if (item.kind === 'sheet') return convertSheet(item, target, base, outName, t);
   if (item.kind === 'text') return convertText(item, target, base, outName);

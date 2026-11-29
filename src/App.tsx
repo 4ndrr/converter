@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { ArrowLeftRightIcon, FileStackIcon, FolderArchiveIcon, SquareIcon, Trash2Icon } from 'lucide-react'
 import { toast } from 'sonner'
 import { DropZone } from '@/components/drop-zone'
+import { PdfEditor } from '@/components/pdf-editor'
 import { FileRow } from '@/components/file-row'
 import { LanguageSelect, ModeToggle } from '@/components/header-controls'
 import { SettingsCard } from '@/components/settings-card'
@@ -11,7 +12,7 @@ import { Card, CardAction, CardDescription, CardFooter, CardHeader, CardTitle } 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { TouchTooltip } from '@/components/touch-tooltip'
 import {
-  NATIVE_IMG, Cancelled, combineToPdf, convert, defaultTarget, download, extOf, fmtSize, ffmpegThreaded, killFFmpeg, kindOf, outputsFor, printHtml, zipFiles,
+  NATIVE_IMG, Cancelled, baseName, combineToPdf, convert, defaultTarget, download, extOf, fmtSize, ffmpegThreaded, killFFmpeg, kindOf, outputsFor, printHtml, zipFiles,
 } from '@/lib/engine'
 import { useI18n } from '@/lib/i18n'
 import { targetClass, targetLabel } from '@/lib/targets'
@@ -69,6 +70,7 @@ export default function App() {
   const [opts, setOpts] = useState<Options>(loadOptions)
   const [running, setRunning] = useState(false)
   const [dragging, setDragging] = useState(false)
+  const [editing, setEditing] = useState<Item | null>(null)
   const itemsRef = useRef(items)
   itemsRef.current = items
   const cancelRef = useRef(false)
@@ -127,10 +129,13 @@ export default function App() {
   // ---------- Drag & drop and paste anywhere on the page ----------
   useEffect(() => {
     let depth = 0
-    const enter = (e: DragEvent) => { e.preventDefault(); if (depth++ === 0) setDragging(true) }
-    const over = (e: DragEvent) => e.preventDefault()
-    const leave = (e: DragEvent) => { e.preventDefault(); if (--depth <= 0) { depth = 0; setDragging(false) } }
+    // Only drags that carry files count (not, say, reordering pages in the editor).
+    const hasFiles = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files')
+    const enter = (e: DragEvent) => { if (!hasFiles(e)) return; e.preventDefault(); if (depth++ === 0) setDragging(true) }
+    const over = (e: DragEvent) => { if (hasFiles(e)) e.preventDefault() }
+    const leave = (e: DragEvent) => { if (!hasFiles(e)) return; e.preventDefault(); if (--depth <= 0) { depth = 0; setDragging(false) } }
     const drop = (e: DragEvent) => {
+      if (!hasFiles(e)) return
       e.preventDefault()
       depth = 0
       setDragging(false)
@@ -234,11 +239,21 @@ export default function App() {
     setRunning(false)
   }
 
+  const saveEdited = (blob: Blob) => {
+    if (!editing) return
+    const name = `${baseName(editing.name)}-${t('suffixEdited')}.pdf`
+    const result = { blob, name }
+    setItems((list) => [...list, { id: nextId++, name, ext: 'pdf', kind: 'result', target: '', status: 'done', progress: 1, result }])
+    setEditing(null)
+    download(result)
+    toast.success(t('toastDoneOne', { name }))
+  }
+
   const stop = () => { cancelRef.current = true; killFFmpeg() }
 
   // Dev-only hook for automated testing (stripped from production builds).
   if (import.meta.env.DEV) {
-    Object.assign(window, { __converter: { addFiles, setTarget, setPages, runQueue, items: () => itemsRef.current, ffmpegThreaded } })
+    Object.assign(window, { __converter: { addFiles, setTarget, setPages, runQueue, items: () => itemsRef.current, ffmpegThreaded, edit: (id: number) => setEditing(itemsRef.current.find((i) => i.id === id) ?? null) } })
   }
 
   // ---------- Derived values ----------
@@ -303,6 +318,7 @@ export default function App() {
                   onPages={(v) => setPages(item.id, v)}
                   onDownload={() => item.result && (item.result.print ? printHtml(item.result.blob) : download(item.result))}
                   onRemove={() => removeItem(item.id)}
+                  onEdit={item.kind === 'pdf' && item.file ? () => setEditing(item) : undefined}
                 />
               ))}
             </ul>
@@ -326,6 +342,8 @@ export default function App() {
 
         <SettingsCard opts={opts} onChange={setOpts} />
       </main>
+
+      <PdfEditor file={editing?.file ?? null} name={editing?.name ?? ''} onClose={() => setEditing(null)} onSave={saveEdited} />
     </div>
   )
 }
