@@ -3,6 +3,8 @@
 An all-in-one file converter that runs entirely in your browser. Nothing is uploaded.
 Built with React, Vite, Tailwind CSS and [shadcn/ui](https://ui.shadcn.com).
 
+**Live:** https://4ndrr.github.io/converter/
+
 | Input | Output |
 |---|---|
 | Image (HEIC, JPG, PNG, WebP, AVIF, GIF, SVG, TIFF, BMP, ICO) | JPG, PNG, WebP, PDF (GIF also → MP4/WebM) |
@@ -25,6 +27,15 @@ npm run dev     # develop with hot reload at http://localhost:4390
 npm run build   # production build in dist/
 npm start       # serve dist/ at http://localhost:4390
 ```
+
+## Deployment
+
+Every push to `main` builds the app and publishes it to GitHub Pages
+(`.github/workflows/deploy.yml`). The build uses relative paths, so the same output
+works under `/converter/` and at the root of a custom domain.
+
+To use your own domain: add it under **Settings → Pages → Custom domain** and point a
+DNS `CNAME` record for that (sub)domain to `4ndrr.github.io`.
 
 ## Project structure
 

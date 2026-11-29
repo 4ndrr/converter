@@ -21,7 +21,7 @@ export function notifyIfHidden(title: string, body: string, { error = false } = 
   if (!supported() || Notification.permission !== 'granted' || !document.hidden) return
   const n = new Notification(title, {
     body,
-    icon: '/favicon.svg',
+    icon: `${import.meta.env.BASE_URL}favicon.svg`,
     tag: error ? 'converter-error' : 'converter-done', // replaces an older one instead of stacking
   })
   n.onclick = () => {
