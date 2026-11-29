@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Converter</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="wrap">
+    <header class="top">
+      <div>
+        <h1>Converter</h1>
+        <p class="sub">Afbeeldingen, video, audio, PDF en Word — alles lokaal in je browser, er wordt niets geüpload.</p>
+      </div>
+    </header>
+
+    <label id="drop" class="drop" tabindex="0">
+      <input id="picker" type="file" multiple hidden>
+      <span class="drop-title">Sleep bestanden hierheen</span>
+      <span class="drop-hint">of klik om te kiezen · plakken (⌘V) werkt ook</span>
+      <span class="drop-formats">HEIC · JPG · PNG · WebP · AVIF · GIF · SVG · TIFF · MP4 · MOV · MKV · WebM · MP3 · WAV · M4A · FLAC · OGG · PDF · DOCX</span>
+    </label>
+
+    <details class="settings" id="settings">
+      <summary>Instellingen</summary>
+      <div class="grid">
+        <fieldset>
+          <legend>Afbeelding</legend>
+          <label>Kwaliteit <output id="imgQOut">85</output>
+            <input type="range" id="imgQ" min="40" max="100" value="85">
+          </label>
+          <label>Max. formaat
+            <select id="imgMax">
+              <option value="0">Origineel</option>
+              <option value="3840">3840 px (4K)</option>
+              <option value="2048">2048 px</option>
+              <option value="1600">1600 px</option>
+              <option value="1080">1080 px</option>
+              <option value="512">512 px</option>
+            </select>
+          </label>
+        </fieldset>
+        <fieldset>
+          <legend>Video</legend>
+          <label>Resolutie
+            <select id="vidRes">
+              <option value="0">Origineel</option>
+              <option value="1080">1080p</option>
+              <option value="720">720p</option>
+              <option value="480">480p</option>
+            </select>
+          </label>
+          <label>Kwaliteit
+            <select id="vidQ">
+              <option value="high">Hoog</option>
+              <option value="normal" selected>Normaal</option>
+              <option value="small">Klein bestand</option>
+            </select>
+          </label>
+        </fieldset>
+        <fieldset>
+          <legend>Audio</legend>
+          <label>Bitrate
+            <select id="audBr">
+              <option value="128">128 kbps</option>
+              <option value="192" selected>192 kbps</option>
+              <option value="256">256 kbps</option>
+              <option value="320">320 kbps</option>
+            </select>
+          </label>
+        </fieldset>
+        <fieldset>
+          <legend>PDF → afbeelding</legend>
+          <label>Resolutie
+            <select id="pdfDpi">
+              <option value="72">72 dpi</option>
+              <option value="150" selected>150 dpi</option>
+              <option value="300">300 dpi</option>
+            </select>
+          </label>
+        </fieldset>
+      </div>
+    </details>
+
+    <section id="queue" class="queue" hidden>
+      <div class="bar">
+        <label class="all">Alles naar
+          <select id="allTarget"></select>
+        </label>
+        <span id="summary" class="summary"></span>
+      </div>
+      <ul id="list" class="list"></ul>
+      <div class="actions">
+        <button id="convert" class="primary">Converteer</button>
+        <button id="stop" hidden>Stop</button>
+        <button id="zip" disabled>Download alles (ZIP)</button>
+        <button id="combine" hidden>Combineer tot 1 PDF</button>
+        <span class="spacer"></span>
+        <button id="clear" class="ghost">Lijst wissen</button>
+      </div>
+    </section>
+
+    <p id="engine" class="engine" hidden></p>
+  </main>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
