@@ -3,7 +3,7 @@ import { UploadIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useI18n } from '@/lib/i18n'
 
-const FORMATS = 'HEIC · JPG · PNG · WebP · AVIF · GIF · SVG · TIFF · MP4 · MOV · MKV · WebM · MP3 · WAV · M4A · FLAC · OGG · PDF · DOCX'
+const FORMATS = 'HEIC · JPG · PNG · WebP · AVIF · GIF · SVG · TIFF · MP4 · MOV · MKV · WebM · MP3 · WAV · M4A · FLAC · OGG · PDF · DOCX · XLSX · XLS · ODS · CSV · JSON · TXT · MD'
 
 export function DropZone({ dragging, onFiles }: { dragging: boolean; onFiles: (files: File[]) => void }) {
   const { t } = useI18n()

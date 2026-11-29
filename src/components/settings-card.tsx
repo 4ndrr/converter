@@ -88,6 +88,10 @@ export function SettingsCard({ opts, onChange }: { opts: Options; onChange: (o: 
                   <Choice id="vidRes" value={String(opts.vidRes)} onChange={(v) => set('vidRes', Number(v))}
                     options={[['0', t('original')], ['1080', '1080p'], ['720', '720p'], ['480', '480p']]} />
                 </Field>
+                <Field label={t('frameAt')} id="frameAt">
+                  <Choice id="frameAt" value={String(opts.frameAt)} onChange={(v) => set('frameAt', Number(v))}
+                    options={['0', '1', '3', '5', '10'].map((s) => [s, `${s} s`])} />
+                </Field>
                 <Field label={t('quality')} id="vidQ">
                   <Choice id="vidQ" value={opts.vidQ} onChange={(v) => set('vidQ', v as Options['vidQ'])}
                     options={[['high', t('high')], ['normal', t('normal')], ['small', t('small')]]} />

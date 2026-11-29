@@ -1,5 +1,5 @@
 export type Status = 'ready' | 'busy' | 'done' | 'error' | 'unsupported'
-export type Kind = 'image' | 'video' | 'audio' | 'pdf' | 'doc' | 'result'
+export type Kind = 'image' | 'video' | 'audio' | 'pdf' | 'doc' | 'sheet' | 'text' | 'result'
 
 export type Result = { blob: Blob; name: string }
 
@@ -15,6 +15,8 @@ export type Item = {
   progress: number | null
   result?: Result
   error?: string
+  /** page ranges for the "extract pages" PDF action, e.g. "1-3, 5" */
+  pages?: string
   /** object URL for a thumbnail (only images the browser can display natively) */
   preview?: string
 }
@@ -26,8 +28,10 @@ export type Options = {
   vidQ: 'high' | 'normal' | 'small'
   audBr: number
   pdfDpi: number
+  /** seconds into the video for a still frame (JPG/PNG) */
+  frameAt: number
   /** system notification when a conversion finishes in the background */
   notify: boolean
 }
 
-export const DEFAULT_OPTIONS: Options = { imgQ: 85, imgMax: 0, vidRes: 0, vidQ: 'normal', audBr: 192, pdfDpi: 150, notify: true }
+export const DEFAULT_OPTIONS: Options = { imgQ: 85, imgMax: 0, vidRes: 0, vidQ: 'normal', audBr: 192, pdfDpi: 150, frameAt: 1, notify: true }

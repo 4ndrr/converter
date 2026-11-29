@@ -1,11 +1,13 @@
-import { CheckIcon, DownloadIcon, FileAudioIcon, FileIcon, FileTextIcon, FileVideoIcon, ImageIcon, Loader2Icon, XIcon } from 'lucide-react'
+import { CheckIcon, DownloadIcon, FileAudioIcon, FileCodeIcon, FileIcon, FileSpreadsheetIcon, FileTextIcon, FileVideoIcon, ImageIcon, Loader2Icon, XIcon } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { Progress } from '@/components/ui/progress'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { TouchTooltip } from '@/components/touch-tooltip'
 import { fmtSize, outputsFor } from '@/lib/engine'
 import { useI18n } from '@/lib/i18n'
+import { targetClass, targetLabel } from '@/lib/targets'
 import type { Item } from '@/lib/types'
 
 const KIND_ICON = {
@@ -14,6 +16,8 @@ const KIND_ICON = {
   audio: FileAudioIcon,
   pdf: FileTextIcon,
   doc: FileTextIcon,
+  sheet: FileSpreadsheetIcon,
+  text: FileCodeIcon,
   result: FileTextIcon,
 }
 
@@ -21,11 +25,12 @@ type Props = {
   item: Item
   locked: boolean
   onTarget: (target: string) => void
+  onPages: (pages: string) => void
   onDownload: () => void
   onRemove: () => void
 }
 
-export function FileRow({ item, locked, onTarget, onDownload, onRemove }: Props) {
+export function FileRow({ item, locked, onTarget, onPages, onDownload, onRemove }: Props) {
   const { t } = useI18n()
   const outs = outputsFor(item)
   const Icon = item.kind ? KIND_ICON[item.kind] : FileIcon
@@ -58,6 +63,17 @@ export function FileRow({ item, locked, onTarget, onDownload, onRemove }: Props)
           {item.status === 'error' && <span className="truncate text-destructive" title={item.error}>{item.error || t('failed')}</span>}
           {item.status === 'unsupported' && <span className="truncate text-destructive">{t('unsupportedFmt', { ext: item.ext || '?' })}</span>}
         </div>
+        {item.target === 'pdf-extract' && item.status !== 'busy' && (
+          <Input
+            value={item.pages ?? ''}
+            onChange={(e) => onPages(e.target.value)}
+            placeholder={t('pagesPlaceholder')}
+            aria-label={t('pagesPlaceholder')}
+            inputMode="numeric"
+            disabled={locked}
+            className="mt-2 h-7 max-w-52 text-xs"
+          />
+        )}
         {item.status === 'busy' && (
           <Progress
             value={item.progress == null ? undefined : Math.max(2, item.progress * 100)}
@@ -68,11 +84,11 @@ export function FileRow({ item, locked, onTarget, onDownload, onRemove }: Props)
 
       {outs.length > 0 && (
         <Select value={item.target} onValueChange={onTarget} disabled={locked || item.status === 'busy'}>
-          <SelectTrigger size="sm" aria-label={t('targetFormat')} className="w-[5.5rem] font-mono text-xs uppercase">
+          <SelectTrigger size="sm" aria-label={t('targetFormat')} className={`min-w-[5.5rem] max-w-40 ${targetClass(item.target)}`}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent align="end">
-            {outs.map((f) => <SelectItem key={f} value={f} className="font-mono text-xs uppercase">{f}</SelectItem>)}
+            {outs.map((f) => <SelectItem key={f} value={f} className={targetClass(f)}>{targetLabel(f, t)}</SelectItem>)}
           </SelectContent>
         </Select>
       )}

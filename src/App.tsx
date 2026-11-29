@@ -14,6 +14,7 @@ import {
   NATIVE_IMG, Cancelled, combineToPdf, convert, defaultTarget, download, extOf, fmtSize, killFFmpeg, kindOf, outputsFor, zipFiles,
 } from '@/lib/engine'
 import { useI18n } from '@/lib/i18n'
+import { targetClass, targetLabel } from '@/lib/targets'
 import { notifyIfHidden, notifyPermission, requestNotifyPermission } from '@/lib/notify'
 import { DEFAULT_OPTIONS, type Item, type Kind, type Options } from '@/lib/types'
 
@@ -34,6 +35,7 @@ function loadOptions(): Options {
     vidQ: saved.vidQ === 'high' || saved.vidQ === 'small' ? saved.vidQ : 'normal',
     audBr: num('audBr', [128, 192, 256, 320]),
     pdfDpi: num('pdfDpi', [72, 150, 300]),
+    frameAt: num('frameAt', [0, 1, 3, 5, 10]),
     notify: saved.notify !== false,
   }
 }
@@ -110,6 +112,11 @@ export default function App() {
   const setTarget = (id: number, target: string) => {
     setItems((list) => list.map((i) => (i.id !== id ? i
       : { ...i, target, ...(i.status === 'done' || i.status === 'error' ? { status: 'ready', result: undefined } : {}) })))
+  }
+
+  const setPages = (id: number, pages: string) => {
+    setItems((list) => list.map((i) => (i.id !== id ? i
+      : { ...i, pages, ...(i.status === 'done' || i.status === 'error' ? { status: 'ready', result: undefined } : {}) })))
   }
 
   const setAllTarget = (target: string) => {
@@ -228,6 +235,11 @@ export default function App() {
 
   const stop = () => { cancelRef.current = true; killFFmpeg() }
 
+  // Dev-only hook for automated testing (stripped from production builds).
+  if (import.meta.env.DEV) {
+    Object.assign(window, { __converter: { addFiles, setTarget, setPages, runQueue, items: () => itemsRef.current } })
+  }
+
   // ---------- Derived values ----------
   const convertible = items.filter(isConvertible)
   const todo = convertible.filter(isPending).length
@@ -273,7 +285,7 @@ export default function App() {
                     <SelectValue placeholder={t('convertTo')} />
                   </SelectTrigger>
                   <SelectContent align="end">
-                    {allTargets.map((f) => <SelectItem key={f} value={f} className="font-mono text-xs uppercase">{f}</SelectItem>)}
+                    {allTargets.map((f) => <SelectItem key={f} value={f} className={targetClass(f)}>{targetLabel(f, t)}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </CardAction>
@@ -286,6 +298,7 @@ export default function App() {
                   item={item}
                   locked={running}
                   onTarget={(v) => setTarget(item.id, v)}
+                  onPages={(v) => setPages(item.id, v)}
                   onDownload={() => item.result && download(item.result)}
                   onRemove={() => removeItem(item.id)}
                 />
