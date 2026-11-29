@@ -7,11 +7,11 @@ Built with React, Vite, Tailwind CSS and [shadcn/ui](https://ui.shadcn.com).
 
 | Input | Output |
 |---|---|
-| Image (HEIC, JPG, PNG, WebP, AVIF, GIF, SVG, TIFF, BMP, ICO) | JPG, PNG, WebP, PDF, ICO (favicon, 16–256 px); GIF also → animated WebP, MP4, WebM |
+| Image (HEIC, JPG, PNG, WebP, AVIF, GIF, SVG, TIFF, BMP, ICO) | JPG, PNG, WebP, AVIF, PDF, ICO (favicon, 16–256 px); GIF also → animated WebP, MP4, WebM |
 | Video (MP4, MOV, MKV, WebM, AVI, …) | MP4, MOV, WebM, GIF, animated WebP, still frame (JPG/PNG), MP3, WAV, M4A |
 | Audio (MP3, WAV, M4A, FLAC, OGG, OPUS, AIFF, …) | MP3, WAV, M4A, OGG, FLAC, OPUS |
 | PDF | PNG/JPG per page, TXT; split pages, extract pages (e.g. `1-3, 5`), rotate |
-| Word (DOCX) | HTML, TXT, Markdown |
+| Word (DOCX) | PDF (via print dialog), HTML, TXT, Markdown |
 | Spreadsheet (XLSX, XLS, ODS, CSV, TSV, JSON) | XLSX, ODS, CSV (one per sheet), JSON |
 | Text (TXT, Markdown) | PDF, HTML; Markdown also → TXT |
 
@@ -56,7 +56,15 @@ enable **Enforce HTTPS** under Settings → Pages once the certificate is ready.
 
 ## Limitations
 
-- Video and audio use ffmpeg.wasm (single-threaded). It works well, but long videos convert more slowly than with native ffmpeg.
-- DOCX → PDF is not possible in the browser.
-- AVIF output depends on whether your browser can encode AVIF.
-- Text → PDF uses the standard PDF fonts, which cover Western European languages; emoji are left out.
+- **Video speed:** ffmpeg runs as WebAssembly. With cross-origin isolation (added by
+  `coi-serviceworker` on hosts like GitHub Pages) it uses up to 4 threads — about 2.4× faster than
+  single-threaded. More than 4 threads makes ffmpeg.wasm crash, so it's capped; after a crash the
+  app retries with the single-threaded core. Native ffmpeg is still faster for long videos.
+- **Word → PDF:** browsers can't lay out Word documents page by page, so "PDF (print dialog)" opens the
+  document in the print dialog, where you choose *Save as PDF*. Simple documents look right; complex
+  layouts won't match Word exactly.
+- **AVIF:** created by the browser where possible (Safari), otherwise with a WebAssembly encoder
+  ([jSquash](https://github.com/jamsinclair/jSquash)), loaded only when you pick AVIF.
+- **Text → PDF:** Western European text uses the standard PDF fonts (tiny files). Other Latin scripts,
+  Greek and Cyrillic embed [Noto Sans](https://fonts.google.com/noto/specimen/Noto+Sans) (OFL), which
+  adds ~300–850 KB. Chinese/Japanese/Korean and emoji aren't supported (emoji are left out).

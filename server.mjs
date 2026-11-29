@@ -31,6 +31,9 @@ createServer(async (req, res) => {
     res.writeHead(200, {
       'Content-Type': MIME[extname(file)] || 'application/octet-stream',
       'Content-Length': info.size,
+      // cross-origin isolation for multi-threaded ffmpeg
+      'Cross-Origin-Opener-Policy': 'same-origin',
+      'Cross-Origin-Embedder-Policy': 'require-corp',
       'Cache-Control': (path.startsWith('/vendor/') || path.startsWith('/assets/')) ? 'public, max-age=86400' : 'no-cache',
     });
     res.end(await readFile(file));

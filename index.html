@@ -5,6 +5,8 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Converter</title>
+    <!-- Enables cross-origin isolation (needed for multi-threaded ffmpeg) on hosts without custom headers. -->
+    <script src="./coi-serviceworker.js"></script>
     <script>
       // Apply the theme before React loads, so dark mode doesn't flash white.
       try {

@@ -8,6 +8,8 @@ import { FFmpeg } from '@ffmpeg/ffmpeg';
 /** PDF operations that show up as "targets" next to the real output formats. */
 export const PDF_TOOLS = ['pdf-split', 'pdf-extract', 'pdf-rot-r', 'pdf-rot-l', 'pdf-rot-180'];
 export const isTool = (target) => PDF_TOOLS.includes(target);
+/** Targets that are actions (shown as words) rather than file formats (shown as "JPG"). */
+export const isAction = (target) => isTool(target) || target === 'pdf-print';
 
 export const KINDS = {
   image: {
@@ -23,7 +25,7 @@ export const KINDS = {
     out: ['mp3', 'wav', 'm4a', 'ogg', 'flac', 'opus'],
   },
   pdf: { in: ['pdf'], out: ['png', 'jpg', 'txt', ...PDF_TOOLS] },
-  doc: { in: ['docx'], out: ['html', 'txt', 'md'] },
+  doc: { in: ['docx'], out: ['pdf-print', 'html', 'txt', 'md'] },
   sheet: { in: ['xlsx', 'xls', 'ods', 'csv', 'tsv', 'json'], out: ['xlsx', 'csv', 'json', 'ods'] },
   text: { in: ['txt', 'md', 'markdown'], out: ['pdf', 'html', 'txt'] },
 };
@@ -55,7 +57,6 @@ export function kindOf(ext) {
 export function outputsFor(item) {
   if (!item.kind || item.kind === 'result') return [];
   let outs = [...KINDS[item.kind].out];
-  if (!AVIF_OK) outs = outs.filter((f) => f !== 'avif');
   if (!WEBP_OK) outs = outs.filter((f) => f !== 'webp');
   if (item.kind === 'image' && item.ext === 'gif') outs.push('mp4', 'webm');
   if (item.kind === 'text' && item.ext === 'txt') outs = outs.filter((f) => f !== 'txt');
@@ -114,6 +115,13 @@ const loadMarked = () => import('marked').then((m) => m.marked);
 // ---------- ffmpeg.wasm (video/audio) ----------
 let ffP = null;
 let ffBusy = false;
+let ffThreads = false;
+/** set after the multi-threaded core crashed once; from then on the single-threaded core is used */
+let mtFailed = false;
+/** ffmpeg.wasm's thread pool: more than 4 threads crashes or hangs, so cap it */
+const threadArgs = () => (ffThreads ? ['-threads', String(Math.min(4, navigator.hardwareConcurrency || 4))] : []);
+/** true when the multi-threaded ffmpeg core is in use (for diagnostics) */
+export const ffmpegThreaded = () => ffThreads;
 const ffTail = [];
 function getFFmpeg(ctx) {
   if (!ffP) {
@@ -124,8 +132,20 @@ function getFFmpeg(ctx) {
         ffTail.push(message);
         if (ffTail.length > 40) ffTail.shift();
       });
-      const base = new URL(`${import.meta.env.BASE_URL}vendor/ffmpeg-core/`, location.href).href;
-      await ff.load({ coreURL: `${base}ffmpeg-core.js`, wasmURL: `${base}ffmpeg-core.wasm` });
+      // Multi-threaded core when the page is cross-origin isolated (SharedArrayBuffer available),
+      // otherwise the single-threaded one.
+      const vendor = (dir) => new URL(`${import.meta.env.BASE_URL}vendor/${dir}/`, location.href).href;
+      const mt = !mtFailed && globalThis.crossOriginIsolated === true && typeof SharedArrayBuffer !== 'undefined';
+      try {
+        if (!mt) throw new Error('not isolated');
+        const base = vendor('ffmpeg-core-mt');
+        await ff.load({ coreURL: `${base}ffmpeg-core.js`, wasmURL: `${base}ffmpeg-core.wasm`, workerURL: `${base}ffmpeg-core.worker.js` });
+        ffThreads = true;
+      } catch {
+        const base = vendor('ffmpeg-core');
+        await ff.load({ coreURL: `${base}ffmpeg-core.js`, wasmURL: `${base}ffmpeg-core.wasm` });
+        ffThreads = false;
+      }
       ctx.onEngine?.('');
       return ff;
     })();
@@ -143,8 +163,9 @@ function resetFFmpeg() {
   ffP = null;
 }
 
-async function runFFmpeg(ctx, id, input, inExt, args, outExt, { progress = true } = {}) {
+async function runFFmpeg(ctx, id, input, inExt, args, outExt, { progress = true, retried = false } = {}) {
   const ff = await getFFmpeg(ctx);
+  const threaded = ffThreads;
   const inName = `in_${id}.${inExt}`;
   const outName = `out_${id}.${outExt}`;
   let duration = 0;
@@ -161,13 +182,19 @@ async function runFFmpeg(ctx, id, input, inExt, args, outExt, { progress = true 
   try {
     await ff.writeFile(inName, new Uint8Array(await input.arrayBuffer()));
     let code;
+    let crashed = false;
     try {
-      code = await ff.exec(['-hide_banner', '-i', inName, ...args, '-y', outName]);
+      code = await ff.exec(['-hide_banner', '-i', inName, ...threadArgs(), ...args, '-y', outName]);
     } catch (e) {
       // A crash inside the wasm (e.g. "memory access out of bounds") leaves the engine unusable.
       resetFFmpeg();
-      throw e;
+      if (threaded && !retried && !ctx.isCancelled()) {
+        // Retry once with the single-threaded core, which is slower but more robust.
+        mtFailed = true;
+        crashed = true;
+      } else throw e;
     }
+    if (crashed) return await runFFmpeg(ctx, id, input, inExt, args, outExt, { progress, retried: true });
     check(ctx);
     if (code !== 0) {
       const why = ffTail.filter((l) => /error|invalid|unknown|not|unsupported/i.test(l)).slice(-2).join(' · ');
@@ -470,27 +497,55 @@ async function textBlocks(item) {
   return blocks;
 }
 
-async function textToPdf(blocks, title) {
-  const { PDFDocument, StandardFonts, rgb } = await pdfLib();
-  const doc = await PDFDocument.create();
-  doc.setTitle(title);
-  const fonts = {
+/**
+ * Fonts for text PDFs. Text that fits the standard PDF fonts (Western European) uses those, which keeps
+ * the file tiny. Anything else (Polish, Turkish, Greek, Cyrillic, …) embeds Noto Sans — in full, because
+ * pdf-lib's font subsetting garbles these fonts — and only the variants the document actually uses.
+ */
+async function pdfFonts(doc, StandardFonts, blocks) {
+  const standard = {
     body: await doc.embedFont(StandardFonts.Helvetica),
     bold: await doc.embedFont(StandardFonts.HelveticaBold),
     mono: await doc.embedFont(StandardFonts.Courier),
   };
-  // The standard PDF fonts only know Western European characters; replace the rest.
-  const okCache = new Map();
+  const inStandard = (ch) => { try { standard.body.widthOfTextAtSize(ch, 10); return true; } catch { return false; } };
+  // Only switch to Noto for characters it actually adds: Latin Extended, Greek, Cyrillic.
+  // (Symbols like → and emoji/CJK aren't in Noto Sans either; they get replaced regardless.)
+  const text = blocks.map((b) => `${b.marker ?? ''}${b.text ?? ''}`).join('');
+  const needsNoto = [...new Set(text)].some((ch) => /[\u0100-\u052F\u1E00-\u1EFF]/u.test(ch) && !inStandard(ch));
+  if (!needsNoto) return standard;
+
+  const needBold = blocks.some((b) => b.type === 'h' || b.bold);
+  const needMono = blocks.some((b) => b.type === 'code');
+  try {
+    const [{ default: fontkit }, regular, bold, mono] = await Promise.all([
+      import('@pdf-lib/fontkit'),
+      import('@expo-google-fonts/noto-sans/400Regular/NotoSans_400Regular.ttf?url'),
+      needBold ? import('@expo-google-fonts/noto-sans/700Bold/NotoSans_700Bold.ttf?url') : null,
+      needMono ? import('@expo-google-fonts/noto-sans-mono/400Regular/NotoSansMono_400Regular.ttf?url') : null,
+    ]);
+    doc.registerFontkit(fontkit);
+    const embed = async (m) => (m ? doc.embedFont(await (await fetch(m.default)).arrayBuffer(), { subset: false }) : null);
+    const [body, b, m] = await Promise.all([embed(regular), embed(bold), embed(mono)]);
+    return { body, bold: b ?? standard.bold, mono: m ?? standard.mono };
+  } catch (e) {
+    console.warn('Noto fonts unavailable, using standard PDF fonts', e);
+    return standard;
+  }
+}
+
+async function textToPdf(blocks, title) {
+  const { PDFDocument, StandardFonts, rgb } = await pdfLib();
+  const doc = await PDFDocument.create();
+  doc.setTitle(title);
+  const fonts = await pdfFonts(doc, StandardFonts, blocks);
+  // Characters the font doesn't have (emoji, CJK, …) are replaced instead of drawn as empty boxes.
+  const charsets = new Map(Object.values(fonts).map((f) => [f, new Set(f.getCharacterSet())]));
   const safe = (font, text) => [...text].map((ch) => {
-    const key = `${font === fonts.mono ? 'm' : 'b'}${ch}`;
-    if (!okCache.has(key)) {
-      let ok = true;
-      try { font.widthOfTextAtSize(ch, 10); } catch { ok = false; }
-      okCache.set(key, ok);
-    }
-    if (okCache.get(key)) return ch;
+    if (ch === '\n' || ch === ' ' || charsets.get(font).has(ch.codePointAt(0))) return ch;
     if (/\p{Extended_Pictographic}|\uFE0F|\u200D/u.test(ch)) return ''; // emoji: drop instead of "?"
-    return { '☑': '[x]', '☐': '[ ]', '→': '->', '←': '<-', '✓': 'v' }[ch] ?? '?';
+    const alt = { '☑': '[x]', '☐': '[ ]', '→': '->', '←': '<-', '✓': 'v', '\t': '    ' }[ch];
+    return alt ?? '?';
   }).join('');
 
   const W = 595.28;
@@ -603,7 +658,7 @@ async function convertText(item, target, base, outName) {
  * @param {{id: number, file?: File, name: string, ext: string, kind: string | null, target: string, pages?: string}} item
  * @param {{imgQ: number, imgMax: number, vidRes: number, vidQ: string, audBr: number, pdfDpi: number, frameAt: number}} o
  * @param {{t: (k: string, v?: Record<string, string | number>) => string, onProgress: (p: number | null) => void, isCancelled: () => boolean, onEngine?: (m: string) => void}} ctx
- * @returns {Promise<{blob: Blob, name: string}>}
+ * @returns {Promise<{blob: Blob, name: string, print?: boolean}>}
  */
 export async function convert(item, o, ctx) {
   const { t } = ctx;
@@ -646,6 +701,14 @@ export async function convert(item, o, ctx) {
     ctx.onProgress(0.6);
     if (target === 'ico') return { blob: await imageToIco(img, t), name: outName('ico') };
     const canvas = drawImage(img, o.imgMax, target === 'jpg' ? '#fff' : null);
+    if (target === 'avif' && !AVIF_OK) {
+      // Chrome/Edge can show AVIF but not create it via canvas: use a WebAssembly encoder instead.
+      const { default: encodeAvif } = await import('@jsquash/avif/encode.js');
+      const pixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+      // The quality slider is on a JPEG scale; AVIF needs lower numbers for the same visual quality.
+      const buf = await encodeAvif(pixels, { quality: Math.max(10, Math.round(o.imgQ * 100) - 25), speed: 8 });
+      return { blob: new Blob([buf], { type: MIME.avif }), name: outName('avif') };
+    }
     const blob = await toBlob(canvas, MIME[target], o.imgQ, t);
     if (blob.type !== MIME[target]) throw new Error(t('errNoEncode', { fmt: target.toUpperCase() }));
     return { blob, name: outName(target) };
@@ -698,11 +761,17 @@ export async function convert(item, o, ctx) {
       return { blob: new Blob([r.value], { type: MIME.md }), name: outName('md') };
     }
     const r = await mammoth.convertToHtml({ arrayBuffer });
-    const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(base)}</title>
-<style>body{max-width:760px;margin:40px auto;padding:0 16px;font:16px/1.55 Georgia,serif;color:#222}
-img{max-width:100%}table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:4px 8px}</style>
-</head><body>${r.value}</body></html>`;
-    return { blob: new Blob([html], { type: MIME.html }), name: outName('html') };
+    const print = target === 'pdf-print';
+    // For printing: A4 pages with normal margins, no centred web layout, tables not split mid-row.
+    const style = print
+      ? `@page{size:A4;margin:2cm}body{margin:0;font:11pt/1.5 Georgia,serif;color:#000}
+img{max-width:100%}table{border-collapse:collapse}td,th{border:1px solid #999;padding:3pt 6pt}
+tr,img{break-inside:avoid}h1,h2,h3{break-after:avoid}`
+      : `body{max-width:760px;margin:40px auto;padding:0 16px;font:16px/1.55 Georgia,serif;color:#222}
+img{max-width:100%}table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:4px 8px}`;
+    const html = htmlPage(base, r.value, style);
+    // "PDF (print)" returns the HTML; the UI opens it in the print dialog ("Save as PDF").
+    return { blob: new Blob([html], { type: MIME.html }), name: outName('html'), print };
   }
   throw new Error(t('errUnsupported'));
 }
@@ -736,6 +805,36 @@ export async function zipFiles(files) {
     zip.file(n, f.blob);
   }
   return zip.generateAsync({ type: 'blob', mimeType: MIME.zip });
+}
+
+/**
+ * Opens HTML in the browser's print dialog (where "Save as PDF" is available).
+ * Resolves when the dialog closes. The page title becomes the suggested PDF file name.
+ * @param {Blob} blob
+ */
+export async function printHtml(blob) {
+  const html = await blob.text();
+  return new Promise((resolve) => {
+    const frame = document.createElement('iframe');
+    frame.setAttribute('aria-hidden', 'true');
+    frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+    frame.srcdoc = html;
+    let finished = false;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      setTimeout(() => frame.remove(), 1000);
+      resolve();
+    };
+    frame.onload = () => {
+      const w = frame.contentWindow;
+      w.addEventListener('afterprint', finish, { once: true });
+      w.focus();
+      w.print(); // blocks in most browsers until the dialog is closed
+      setTimeout(finish, 1000);
+    };
+    document.body.append(frame);
+  });
 }
 
 /** @param {{blob: Blob, name: string}} result */

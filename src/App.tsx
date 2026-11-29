@@ -11,7 +11,7 @@ import { Card, CardAction, CardDescription, CardFooter, CardHeader, CardTitle } 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { TouchTooltip } from '@/components/touch-tooltip'
 import {
-  NATIVE_IMG, Cancelled, combineToPdf, convert, defaultTarget, download, extOf, fmtSize, killFFmpeg, kindOf, outputsFor, zipFiles,
+  NATIVE_IMG, Cancelled, combineToPdf, convert, defaultTarget, download, extOf, fmtSize, ffmpegThreaded, killFFmpeg, kindOf, outputsFor, printHtml, zipFiles,
 } from '@/lib/engine'
 import { useI18n } from '@/lib/i18n'
 import { targetClass, targetLabel } from '@/lib/targets'
@@ -164,7 +164,7 @@ export default function App() {
   const engineOpts = () => ({ ...opts, imgQ: opts.imgQ / 100 })
 
   const zipAll = async () => {
-    const done = itemsRef.current.filter((i) => i.status === 'done' && i.result).map((i) => i.result!)
+    const done = itemsRef.current.filter((i) => i.status === 'done' && i.result && !i.result.print).map((i) => i.result!)
     if (done.length) download({ blob: await zipFiles(done), name: `${t('zipName')}.zip` })
   }
 
@@ -185,7 +185,8 @@ export default function App() {
         const result = await convert(item, engineOpts(), ctxFor(item.id))
         patch(item.id, { status: 'done', result, progress: 1 })
         ok++
-        last = result
+        if (result.print) await printHtml(result.blob)
+        else last = result
       } catch (e) {
         console.error(e)
         const cancelled = cancelRef.current || e instanceof Cancelled
@@ -237,13 +238,14 @@ export default function App() {
 
   // Dev-only hook for automated testing (stripped from production builds).
   if (import.meta.env.DEV) {
-    Object.assign(window, { __converter: { addFiles, setTarget, setPages, runQueue, items: () => itemsRef.current } })
+    Object.assign(window, { __converter: { addFiles, setTarget, setPages, runQueue, items: () => itemsRef.current, ffmpegThreaded } })
   }
 
   // ---------- Derived values ----------
   const convertible = items.filter(isConvertible)
   const todo = convertible.filter(isPending).length
   const done = items.filter((i) => i.status === 'done')
+  const zippable = done.filter((i) => !i.result?.print).length
   const allTargets = useMemo(() => [...new Set(convertible.flatMap((i) => outputsFor(i)))], [convertible])
   const pdfable = convertible.filter((i) => i.kind === 'image' || i.kind === 'pdf').length
   const total = items.reduce((s, i) => s + (i.file?.size || 0), 0)
@@ -299,7 +301,7 @@ export default function App() {
                   locked={running}
                   onTarget={(v) => setTarget(item.id, v)}
                   onPages={(v) => setPages(item.id, v)}
-                  onDownload={() => item.result && download(item.result)}
+                  onDownload={() => item.result && (item.result.print ? printHtml(item.result.blob) : download(item.result))}
                   onRemove={() => removeItem(item.id)}
                 />
               ))}
@@ -311,7 +313,7 @@ export default function App() {
                 {pdfable >= 2 && (
                   <IconLabelButton icon={<FileStackIcon />} label={t('combinePdf')} onClick={combine} disabled={running} />
                 )}
-                <IconLabelButton icon={<FolderArchiveIcon />} label={t('downloadZip')} onClick={zipAll} disabled={running || done.length < 2} />
+                <IconLabelButton icon={<FolderArchiveIcon />} label={t('downloadZip')} onClick={zipAll} disabled={running || zippable < 2} />
               </div>
               {running
                 ? <Button variant="destructive" size="sm" onClick={stop} className="max-sm:w-full"><SquareIcon />{t('stop')}</Button>

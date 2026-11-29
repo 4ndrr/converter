@@ -11,6 +11,7 @@ export const LANGS: Record<string, string> = {
 
 export const STRINGS: Record<string, Record<string, string>> = {
   en: {
+    toolPrintPdf: 'PDF (print dialog)', printOpened: 'Opened in print dialog — choose “Save as PDF”', printAgain: 'Print again',
     toolSplit: 'Split pages (ZIP)', toolExtract: 'Extract pages', toolRotR: 'Rotate 90° right', toolRotL: 'Rotate 90° left', toolRot180: 'Rotate 180°', pagesPlaceholder: 'Pages, e.g. 1-3, 5', errPages: 'Enter valid pages, e.g. 1-3, 5', errSheetEmpty: 'No table data found', frameAt: 'Still frame at',
     notifyLabel: 'Notify me when done', notifyHint: 'A system notification when a long conversion finishes while this tab is in the background.',
     notifyBlocked: 'Notifications are blocked for this site in your browser settings.',
@@ -39,6 +40,7 @@ export const STRINGS: Record<string, Record<string, string>> = {
     suffixConverted: 'converted', combinedName: 'combined', zipName: 'converted', pastedName: 'pasted',
   },
   nl: {
+    toolPrintPdf: 'PDF (via afdrukken)', printOpened: 'Geopend in afdrukvenster — kies “Opslaan als PDF”', printAgain: 'Opnieuw afdrukken',
     toolSplit: 'Pagina’s splitsen (ZIP)', toolExtract: 'Pagina’s eruit halen', toolRotR: 'Draai 90° rechts', toolRotL: 'Draai 90° links', toolRot180: 'Draai 180°', pagesPlaceholder: 'Pagina’s, bv. 1-3, 5', errPages: 'Vul geldige pagina’s in, bv. 1-3, 5', errSheetEmpty: 'Geen tabelgegevens gevonden', frameAt: 'Stilstaand beeld op',
     notifyLabel: 'Melding als het klaar is', notifyHint: 'Een systeemmelding als een lange conversie klaar is terwijl dit tabblad op de achtergrond staat.',
     notifyBlocked: 'Meldingen zijn voor deze site geblokkeerd in je browserinstellingen.',
@@ -67,6 +69,7 @@ export const STRINGS: Record<string, Record<string, string>> = {
     suffixConverted: 'geconverteerd', combinedName: 'gecombineerd', zipName: 'geconverteerd', pastedName: 'geplakt',
   },
   fr: {
+    toolPrintPdf: 'PDF (via l’impression)', printOpened: 'Ouvert dans la boîte d’impression — choisissez « Enregistrer au format PDF »', printAgain: 'Imprimer à nouveau',
     toolSplit: 'Séparer les pages (ZIP)', toolExtract: 'Extraire des pages', toolRotR: 'Pivoter 90° à droite', toolRotL: 'Pivoter 90° à gauche', toolRot180: 'Pivoter 180°', pagesPlaceholder: 'Pages, ex. 1-3, 5', errPages: 'Indiquez des pages valides, ex. 1-3, 5', errSheetEmpty: 'Aucune donnée de tableau trouvée', frameAt: 'Image fixe à',
     notifyLabel: 'M’avertir à la fin', notifyHint: 'Une notification système quand une longue conversion se termine alors que cet onglet est en arrière-plan.',
     notifyBlocked: 'Les notifications sont bloquées pour ce site dans les réglages de votre navigateur.',
@@ -95,6 +98,7 @@ export const STRINGS: Record<string, Record<string, string>> = {
     suffixConverted: 'converti', combinedName: 'fusionne', zipName: 'convertis', pastedName: 'colle',
   },
   de: {
+    toolPrintPdf: 'PDF (über Drucken)', printOpened: 'Im Druckdialog geöffnet — „Als PDF sichern“ wählen', printAgain: 'Erneut drucken',
     toolSplit: 'Seiten aufteilen (ZIP)', toolExtract: 'Seiten extrahieren', toolRotR: '90° nach rechts drehen', toolRotL: '90° nach links drehen', toolRot180: '180° drehen', pagesPlaceholder: 'Seiten, z. B. 1-3, 5', errPages: 'Gültige Seiten eingeben, z. B. 1-3, 5', errSheetEmpty: 'Keine Tabellendaten gefunden', frameAt: 'Standbild bei',
     notifyLabel: 'Benachrichtigen, wenn fertig', notifyHint: 'Eine Systembenachrichtigung, wenn eine lange Umwandlung fertig ist, während dieser Tab im Hintergrund ist.',
     notifyBlocked: 'Benachrichtigungen sind für diese Seite in deinen Browsereinstellungen blockiert.',
@@ -123,6 +127,7 @@ export const STRINGS: Record<string, Record<string, string>> = {
     suffixConverted: 'konvertiert', combinedName: 'zusammengefuegt', zipName: 'konvertiert', pastedName: 'eingefuegt',
   },
   es: {
+    toolPrintPdf: 'PDF (al imprimir)', printOpened: 'Abierto en el diálogo de impresión — elige «Guardar como PDF»', printAgain: 'Imprimir de nuevo',
     toolSplit: 'Dividir páginas (ZIP)', toolExtract: 'Extraer páginas', toolRotR: 'Girar 90° a la derecha', toolRotL: 'Girar 90° a la izquierda', toolRot180: 'Girar 180°', pagesPlaceholder: 'Páginas, p. ej. 1-3, 5', errPages: 'Indica páginas válidas, p. ej. 1-3, 5', errSheetEmpty: 'No se encontraron datos de tabla', frameAt: 'Imagen fija en',
     notifyLabel: 'Avisarme al terminar', notifyHint: 'Una notificación del sistema cuando termina una conversión larga mientras esta pestaña está en segundo plano.',
     notifyBlocked: 'Las notificaciones están bloqueadas para este sitio en los ajustes de tu navegador.',

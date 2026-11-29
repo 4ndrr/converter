@@ -1,4 +1,4 @@
-import { CheckIcon, DownloadIcon, FileAudioIcon, FileCodeIcon, FileIcon, FileSpreadsheetIcon, FileTextIcon, FileVideoIcon, ImageIcon, Loader2Icon, XIcon } from 'lucide-react'
+import { CheckIcon, DownloadIcon, PrinterIcon, FileAudioIcon, FileCodeIcon, FileIcon, FileSpreadsheetIcon, FileTextIcon, FileVideoIcon, ImageIcon, Loader2Icon, XIcon } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -57,7 +57,7 @@ export function FileRow({ item, locked, onTarget, onPages, onDownload, onRemove 
           {item.status === 'done' && item.result && (
             <span className="flex min-w-0 items-center gap-1 text-emerald-600 dark:text-emerald-400">
               <CheckIcon className="size-3 shrink-0" />
-              <span className="truncate">{item.result.name} · {fmtSize(item.result.blob.size)}</span>
+              <span className="truncate">{item.result.print ? t('printOpened') : `${item.result.name} · ${fmtSize(item.result.blob.size)}`}</span>
             </span>
           )}
           {item.status === 'error' && <span className="truncate text-destructive" title={item.error}>{item.error || t('failed')}</span>}
@@ -95,9 +95,9 @@ export function FileRow({ item, locked, onTarget, onPages, onDownload, onRemove 
 
       <div className="flex shrink-0 items-center gap-0.5">
         {item.status === 'done' && (
-          <TouchTooltip label={t('download')}>
-            <Button variant="ghost" size="icon-sm" onClick={onDownload} aria-label={t('download')}>
-              <DownloadIcon />
+          <TouchTooltip label={item.result?.print ? t('printAgain') : t('download')}>
+            <Button variant="ghost" size="icon-sm" onClick={onDownload} aria-label={item.result?.print ? t('printAgain') : t('download')}>
+              {item.result?.print ? <PrinterIcon /> : <DownloadIcon />}
             </Button>
           </TouchTooltip>
         )}

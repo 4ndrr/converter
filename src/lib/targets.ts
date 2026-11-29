@@ -1,4 +1,4 @@
-import { isTool } from './engine'
+import { isAction } from './engine'
 import type { TFn } from './i18n'
 
 const TOOL_KEYS: Record<string, string> = {
@@ -7,14 +7,15 @@ const TOOL_KEYS: Record<string, string> = {
   'pdf-rot-r': 'toolRotR',
   'pdf-rot-l': 'toolRotL',
   'pdf-rot-180': 'toolRot180',
+  'pdf-print': 'toolPrintPdf',
 }
 
 /** Readable label for a target: "JPG" for formats, a translated action for PDF tools. */
 export function targetLabel(target: string, t: TFn) {
-  return isTool(target) ? t(TOOL_KEYS[target]) : target.toUpperCase()
+  return isAction(target) ? t(TOOL_KEYS[target]) : target.toUpperCase()
 }
 
 /** Formats are shown in a monospace badge style; actions as normal text. */
 export function targetClass(target: string) {
-  return isTool(target) ? 'text-xs' : 'font-mono text-xs uppercase'
+  return isAction(target) ? 'text-xs' : 'font-mono text-xs uppercase'
 }
