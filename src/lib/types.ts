@@ -1,5 +1,5 @@
 export type Status = 'ready' | 'busy' | 'done' | 'error' | 'unsupported'
-export type Kind = 'image' | 'video' | 'audio' | 'pdf' | 'doc' | 'sheet' | 'text' | 'result'
+export type Kind = 'image' | 'video' | 'audio' | 'pdf' | 'doc' | 'sheet' | 'text' | 'subtitle' | 'result'
 
 export type Result = { blob: Blob; name: string; /** HTML meant for the print dialog ("Save as PDF") */ print?: boolean }
 

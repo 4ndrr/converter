@@ -3,6 +3,7 @@
 //   PDF → pdf.js / pdf-lib, DOCX → mammoth, ZIP → JSZip.
 // The UI passes a ctx: { t, onProgress(p | null), isCancelled(), onEngine(msg) }.
 import { FFmpeg } from '@ffmpeg/ffmpeg';
+import { convertSubtitles, decodePsd, epubToHtml, extractRawPreview, htmlToText, odtToHtml, orientCanvas, rtfToHtml } from './extra-formats.js';
 
 // ---------- Formats ----------
 /** PDF operations that show up as "targets" next to the real output formats. */
@@ -11,22 +12,26 @@ export const isTool = (target) => PDF_TOOLS.includes(target);
 /** Targets that are actions (shown as words) rather than file formats (shown as "JPG"). */
 export const isAction = (target) => isTool(target) || target === 'pdf-print';
 
+/** Camera RAW formats: converted from the JPEG preview the camera embeds in the file. */
+export const RAW_EXTS = ['cr2', 'cr3', 'crw', 'nef', 'nrw', 'arw', 'srf', 'sr2', 'dng', 'orf', 'rw2', 'raf', 'pef', 'srw', '3fr', 'erf', 'kdc', 'mos', 'mrw', 'x3f', 'iiq', 'rwl'];
+
 export const KINDS = {
   image: {
-    in: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'avif', 'svg', 'heic', 'heif', 'tif', 'tiff', 'ico'],
+    in: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'avif', 'svg', 'heic', 'heif', 'tif', 'tiff', 'ico', 'psd', 'psb', ...RAW_EXTS],
     out: ['jpg', 'png', 'webp', 'avif', 'pdf', 'ico'],
   },
   video: {
     in: ['mp4', 'mov', 'm4v', 'webm', 'mkv', 'avi', 'wmv', 'flv', '3gp', 'mpg', 'mpeg', 'ts', 'mts'],
-    out: ['mp4', 'mov', 'webm', 'gif', 'webp', 'jpg', 'png', 'mp3', 'wav', 'm4a'],
+    out: ['mp4', 'mov', 'webm', 'mkv', 'avi', 'gif', 'webp', 'jpg', 'png', 'mp3', 'wav', 'm4a'],
   },
   audio: {
     in: ['mp3', 'wav', 'm4a', 'aac', 'ogg', 'oga', 'flac', 'opus', 'wma', 'aiff', 'aif', 'amr', 'caf'],
-    out: ['mp3', 'wav', 'm4a', 'ogg', 'flac', 'opus'],
+    out: ['mp3', 'wav', 'm4a', 'ogg', 'flac', 'opus', 'aiff', 'm4r'],
   },
   pdf: { in: ['pdf'], out: ['png', 'jpg', 'txt', ...PDF_TOOLS] },
-  doc: { in: ['docx'], out: ['pdf-print', 'html', 'txt', 'md'] },
-  sheet: { in: ['xlsx', 'xls', 'ods', 'csv', 'tsv', 'json'], out: ['xlsx', 'csv', 'json', 'ods'] },
+  doc: { in: ['docx', 'odt', 'rtf', 'epub'], out: ['pdf-print', 'html', 'txt', 'md'] },
+  sheet: { in: ['xlsx', 'xls', 'ods', 'numbers', 'csv', 'tsv', 'json'], out: ['xlsx', 'csv', 'json', 'ods'] },
+  subtitle: { in: ['srt', 'vtt'], out: ['vtt', 'srt', 'txt'] },
   text: { in: ['txt', 'md', 'markdown'], out: ['pdf', 'html', 'txt'] },
 };
 export const MIME = {
@@ -37,6 +42,8 @@ export const MIME = {
   ico: 'image/x-icon', csv: 'text/csv', json: 'application/json',
   xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   ods: 'application/vnd.oasis.opendocument.spreadsheet',
+  m4r: 'audio/mp4', aiff: 'audio/aiff', mkv: 'video/x-matroska', avi: 'video/x-msvideo',
+  srt: 'application/x-subrip', vtt: 'text/vtt',
 };
 export const NATIVE_IMG = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'avif', 'svg', 'ico'];
 
@@ -60,6 +67,9 @@ export function outputsFor(item) {
   if (!WEBP_OK) outs = outs.filter((f) => f !== 'webp');
   if (item.kind === 'image' && item.ext === 'gif') outs.push('mp4', 'webm');
   if (item.kind === 'text' && item.ext === 'txt') outs = outs.filter((f) => f !== 'txt');
+  if (item.kind === 'doc' && item.ext !== 'docx') outs = outs.filter((f) => f !== 'md');
+  if (item.kind === 'subtitle') outs = outs.filter((f) => f !== item.ext);
+  if (item.kind === 'audio' && ['aiff', 'aif'].includes(item.ext)) outs = outs.filter((f) => f !== 'aiff');
   return outs;
 }
 /** @param {{kind: string | null, ext: string}} item @returns {string} */
@@ -73,6 +83,7 @@ export function defaultTarget(item) {
     case 'doc': return 'html';
     case 'sheet': return ['csv', 'tsv', 'json'].includes(e) ? 'xlsx' : 'csv';
     case 'text': return 'pdf';
+    case 'subtitle': return e === 'srt' ? 'vtt' : 'srt';
     default: return '';
   }
 }
@@ -244,6 +255,15 @@ function avArgs(target, o, t) {
     case 'm4a': return ['-vn', '-c:a', 'aac', '-b:a', ab];
     case 'ogg': return ['-vn', '-c:a', 'libvorbis', '-b:a', ab];
     case 'flac': return ['-vn', '-c:a', 'flac'];
+    case 'aiff': return ['-vn', '-c:a', 'pcm_s16be'];
+    // iPhone ringtone: AAC in an MP4 container, at most 40 seconds
+    case 'm4r': return ['-vn', '-t', '40', '-c:a', 'aac', '-b:a', ab, '-f', 'ipod'];
+    case 'mkv': return ['-vf', scale, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', String(crf),
+      '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', ab];
+    case 'avi': { // MPEG-4 Part 2 + MP3: plays on old players and TVs
+      const vb = { high: '5M', normal: '3M', small: '1500k' }[o.vidQ];
+      return ['-vf', scale, '-c:v', 'mpeg4', '-vtag', 'XVID', '-b:v', vb, '-c:a', 'libmp3lame', '-b:a', ab];
+    }
     case 'opus': return ['-vn', '-c:a', 'libopus', '-b:a', `${Math.min(o.audBr, 256)}k`];
   }
   throw new Error(t('errUnknownTarget', { fmt: target }));
@@ -261,6 +281,18 @@ function loadImg(blob, t) {
 }
 async function decodeImage(item, ctx) {
   const { file, ext } = item;
+  if (RAW_EXTS.includes(ext)) {
+    const preview = await extractRawPreview(file);
+    if (!preview) throw new Error(ctx.t('errRawPreview'));
+    const img = await loadImg(preview.jpeg, ctx.t);
+    if (preview.orientation <= 1) return img;
+    return loadImg(await toBlob(orientCanvas(img, preview.orientation), 'image/png', 1, ctx.t), ctx.t);
+  }
+  if (ext === 'psd' || ext === 'psb') {
+    const canvas = await decodePsd(file);
+    if (!canvas) throw new Error(ctx.t('errPsdComposite'));
+    return loadImg(await toBlob(canvas, 'image/png', 1, ctx.t), ctx.t);
+  }
   if (NATIVE_IMG.includes(ext)) {
     try { return await loadImg(file, ctx.t); } catch { /* fall back to ffmpeg */ }
   }
@@ -749,18 +781,37 @@ export async function convert(item, o, ctx) {
     return { blob: await zipFiles(files), name: `${base}-${target}.zip` };
   }
 
+  if (item.kind === 'subtitle') {
+    const out = convertSubtitles(await item.file.text(), item.ext, target);
+    return { blob: new Blob([out], { type: MIME[target] + ';charset=utf-8' }), name: outName(target) };
+  }
+
   if (item.kind === 'doc') {
-    const mammoth = await loadMammoth();
-    const arrayBuffer = await item.file.arrayBuffer();
-    if (target === 'txt') {
-      const r = await mammoth.extractRawText({ arrayBuffer });
-      return { blob: new Blob([r.value], { type: MIME.txt }), name: outName('txt') };
+    let bodyHtml;
+    let title = base;
+    if (item.ext === 'docx') {
+      const mammoth = await loadMammoth();
+      const arrayBuffer = await item.file.arrayBuffer();
+      if (target === 'txt') {
+        const r = await mammoth.extractRawText({ arrayBuffer });
+        return { blob: new Blob([r.value], { type: MIME.txt }), name: outName('txt') };
+      }
+      if (target === 'md') {
+        const r = await mammoth.convertToMarkdown({ arrayBuffer });
+        return { blob: new Blob([r.value], { type: MIME.md }), name: outName('md') };
+      }
+      bodyHtml = (await mammoth.convertToHtml({ arrayBuffer })).value;
+    } else if (item.ext === 'odt') {
+      bodyHtml = await odtToHtml(item.file);
+    } else if (item.ext === 'rtf') {
+      bodyHtml = rtfToHtml(await item.file.text());
+    } else {
+      const book = await epubToHtml(item.file);
+      bodyHtml = book.body;
+      title = book.title || base;
     }
-    if (target === 'md') {
-      const r = await mammoth.convertToMarkdown({ arrayBuffer });
-      return { blob: new Blob([r.value], { type: MIME.md }), name: outName('md') };
-    }
-    const r = await mammoth.convertToHtml({ arrayBuffer });
+    if (target === 'txt') return { blob: new Blob([htmlToText(bodyHtml)], { type: MIME.txt }), name: outName('txt') };
+    const r = { value: bodyHtml };
     const print = target === 'pdf-print';
     // For printing: A4 pages with normal margins, no centred web layout, tables not split mid-row.
     const style = print
@@ -769,7 +820,7 @@ img{max-width:100%}table{border-collapse:collapse}td,th{border:1px solid #999;pa
 tr,img{break-inside:avoid}h1,h2,h3{break-after:avoid}`
       : `body{max-width:760px;margin:40px auto;padding:0 16px;font:16px/1.55 Georgia,serif;color:#222}
 img{max-width:100%}table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:4px 8px}`;
-    const html = htmlPage(base, r.value, style);
+    const html = htmlPage(title, r.value, style + (item.ext === 'epub' ? '\n.chapter+.chapter{break-before:page;margin-top:2em}' : ''));
     // "PDF (print)" returns the HTML; the UI opens it in the print dialog ("Save as PDF").
     return { blob: new Blob([html], { type: MIME.html }), name: outName('html'), print };
   }
