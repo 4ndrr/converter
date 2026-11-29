@@ -14,6 +14,7 @@ import {
   NATIVE_IMG, Cancelled, combineToPdf, convert, defaultTarget, download, extOf, fmtSize, killFFmpeg, kindOf, outputsFor, zipFiles,
 } from '@/lib/engine'
 import { useI18n } from '@/lib/i18n'
+import { notifyIfHidden, notifyPermission, requestNotifyPermission } from '@/lib/notify'
 import { DEFAULT_OPTIONS, type Item, type Kind, type Options } from '@/lib/types'
 
 const OPTS_KEY = 'converter-opts'
@@ -33,10 +34,13 @@ function loadOptions(): Options {
     vidQ: saved.vidQ === 'high' || saved.vidQ === 'small' ? saved.vidQ : 'normal',
     audBr: num('audBr', [128, 192, 256, 320]),
     pdfDpi: num('pdfDpi', [72, 150, 300]),
+    notify: saved.notify !== false,
   }
 }
 const isConvertible = (i: Item) => !!i.kind && i.kind !== 'result'
 const isPending = (i: Item) => isConvertible(i) && (i.status === 'ready' || i.status === 'error')
+/** Jobs that can take a while: that's the moment to ask for notification permission. */
+const isLongJob = (list: Item[]) => list.length >= 5 || list.some((i) => i.kind === 'video' || i.kind === 'audio')
 
 let nextId = 1
 
@@ -165,6 +169,7 @@ export default function App() {
     setRunning(true)
     cancelRef.current = false
     const queue = itemsRef.current.filter(isPending)
+    if (opts.notify && isLongJob(queue) && notifyPermission() === 'default') void requestNotifyPermission()
     let ok = 0
     let failed = 0
     let last: Item['result']
@@ -188,15 +193,21 @@ export default function App() {
     if (ok === 1 && queue.length === 1 && last) {
       download(last)
       toast.success(t('toastDoneOne', { name: last.name }))
+      if (opts.notify) notifyIfHidden('Converter', t('toastDoneOne', { name: last.name }))
     } else if (ok > 0) {
       toast.success(t('toastDoneMany', { n: ok }), { action: { label: t('downloadAllShort'), onClick: zipAll } })
+      if (opts.notify) notifyIfHidden('Converter', t('toastDoneMany', { n: ok }) + (failed ? ` · ${t('toastFailed', { n: failed })}` : ''))
     }
-    if (failed) toast.error(t('toastFailed', { n: failed }))
+    if (failed) {
+      toast.error(t('toastFailed', { n: failed }))
+      if (opts.notify && !ok) notifyIfHidden('Converter', t('toastFailed', { n: failed }), { error: true })
+    }
   }
 
   const combine = async () => {
     if (running) return
     const sources = itemsRef.current.filter((i) => i.kind === 'image' || i.kind === 'pdf')
+    if (opts.notify && isLongJob(sources) && notifyPermission() === 'default') void requestNotifyPermission()
     setRunning(true)
     cancelRef.current = false
     const name = `${t('combinedName')}.pdf`
@@ -208,10 +219,12 @@ export default function App() {
       patch(id, { status: 'done', result, progress: 1 })
       download(result)
       toast.success(t('toastDoneOne', { name }))
+      if (opts.notify) notifyIfHidden('Converter', t('toastDoneOne', { name }))
     } catch (e) {
       console.error(e)
       patch(id, { status: 'error', error: (e as Error).message || String(e) })
       toast.error(t('toastFailed', { n: 1 }))
+      if (opts.notify) notifyIfHidden('Converter', t('toastFailed', { n: 1 }), { error: true })
     }
     setRunning(false)
   }

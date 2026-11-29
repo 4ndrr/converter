@@ -11,6 +11,8 @@ export const LANGS: Record<string, string> = {
 
 export const STRINGS: Record<string, Record<string, string>> = {
   en: {
+    notifyLabel: 'Notify me when done', notifyHint: 'A system notification when a long conversion finishes while this tab is in the background.',
+    notifyBlocked: 'Notifications are blocked for this site in your browser settings.',
     heroTitle: 'Convert any file',
     toastDoneOne: '{name} is ready', toastDoneMany: '{n} files converted', toastFailed: '{n} failed', downloadAllShort: 'Download all',
     theme: 'Theme', themeLight: 'Light', themeDark: 'Dark', themeSystem: 'System', removeAll: 'Remove', emptyHint: 'No files yet',
@@ -36,6 +38,8 @@ export const STRINGS: Record<string, Record<string, string>> = {
     suffixConverted: 'converted', combinedName: 'combined', zipName: 'converted', pastedName: 'pasted',
   },
   nl: {
+    notifyLabel: 'Melding als het klaar is', notifyHint: 'Een systeemmelding als een lange conversie klaar is terwijl dit tabblad op de achtergrond staat.',
+    notifyBlocked: 'Meldingen zijn voor deze site geblokkeerd in je browserinstellingen.',
     heroTitle: 'Zet elk bestand om',
     toastDoneOne: '{name} is klaar', toastDoneMany: '{n} bestanden geconverteerd', toastFailed: '{n} mislukt', downloadAllShort: 'Download alles',
     theme: 'Thema', themeLight: 'Licht', themeDark: 'Donker', themeSystem: 'Systeem', removeAll: 'Verwijder', emptyHint: 'Nog geen bestanden',
@@ -61,6 +65,8 @@ export const STRINGS: Record<string, Record<string, string>> = {
     suffixConverted: 'geconverteerd', combinedName: 'gecombineerd', zipName: 'geconverteerd', pastedName: 'geplakt',
   },
   fr: {
+    notifyLabel: 'M’avertir à la fin', notifyHint: 'Une notification système quand une longue conversion se termine alors que cet onglet est en arrière-plan.',
+    notifyBlocked: 'Les notifications sont bloquées pour ce site dans les réglages de votre navigateur.',
     heroTitle: 'Convertissez n’importe quel fichier',
     toastDoneOne: '{name} est prêt', toastDoneMany: '{n} fichiers convertis', toastFailed: 'échec : {n}', downloadAllShort: 'Tout télécharger',
     theme: 'Thème', themeLight: 'Clair', themeDark: 'Sombre', themeSystem: 'Système', removeAll: 'Supprimer', emptyHint: 'Aucun fichier',
@@ -86,6 +92,8 @@ export const STRINGS: Record<string, Record<string, string>> = {
     suffixConverted: 'converti', combinedName: 'fusionne', zipName: 'convertis', pastedName: 'colle',
   },
   de: {
+    notifyLabel: 'Benachrichtigen, wenn fertig', notifyHint: 'Eine Systembenachrichtigung, wenn eine lange Umwandlung fertig ist, während dieser Tab im Hintergrund ist.',
+    notifyBlocked: 'Benachrichtigungen sind für diese Seite in deinen Browsereinstellungen blockiert.',
     heroTitle: 'Jede Datei umwandeln',
     toastDoneOne: '{name} ist fertig', toastDoneMany: '{n} Dateien umgewandelt', toastFailed: '{n} fehlgeschlagen', downloadAllShort: 'Alle herunterladen',
     theme: 'Design', themeLight: 'Hell', themeDark: 'Dunkel', themeSystem: 'System', removeAll: 'Entfernen', emptyHint: 'Noch keine Dateien',
@@ -111,6 +119,8 @@ export const STRINGS: Record<string, Record<string, string>> = {
     suffixConverted: 'konvertiert', combinedName: 'zusammengefuegt', zipName: 'konvertiert', pastedName: 'eingefuegt',
   },
   es: {
+    notifyLabel: 'Avisarme al terminar', notifyHint: 'Una notificación del sistema cuando termina una conversión larga mientras esta pestaña está en segundo plano.',
+    notifyBlocked: 'Las notificaciones están bloqueadas para este sitio en los ajustes de tu navegador.',
     heroTitle: 'Convierte cualquier archivo',
     toastDoneOne: '{name} está listo', toastDoneMany: '{n} archivos convertidos', toastFailed: 'errores: {n}', downloadAllShort: 'Descargar todo',
     theme: 'Tema', themeLight: 'Claro', themeDark: 'Oscuro', themeSystem: 'Sistema', removeAll: 'Quitar', emptyHint: 'Aún no hay archivos',

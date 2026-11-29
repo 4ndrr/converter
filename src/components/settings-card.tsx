@@ -1,11 +1,13 @@
 import { useState, type ReactNode } from 'react'
-import { ChevronDownIcon, SlidersHorizontalIcon } from 'lucide-react'
+import { BellIcon, ChevronDownIcon, SlidersHorizontalIcon } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
 import { Slider } from '@/components/ui/slider'
+import { Switch } from '@/components/ui/switch'
+import { notifyPermission, requestNotifyPermission, type Permission } from '@/lib/notify'
 import { useI18n } from '@/lib/i18n'
 import type { Options } from '@/lib/types'
 
@@ -46,6 +48,12 @@ export function SettingsCard({ opts, onChange }: { opts: Options; onChange: (o: 
     try { localStorage.setItem(OPEN_KEY, v ? '1' : '') } catch { /* ignore */ }
   }
   const set = <K extends keyof Options>(k: K, v: Options[K]) => onChange({ ...opts, [k]: v })
+  const [permission, setPermission] = useState<Permission>(notifyPermission)
+  const toggleNotify = (on: boolean) => {
+    set('notify', on)
+    // Turning it on is a clear moment to ask (this runs inside the click).
+    if (on && permission === 'default') requestNotifyPermission().then(setPermission)
+  }
 
   return (
     <Collapsible open={open} onOpenChange={toggle} asChild>
@@ -104,6 +112,23 @@ export function SettingsCard({ opts, onChange }: { opts: Options; onChange: (o: 
                 </Field>
               </CardContent>
             </section>
+            {permission !== 'unsupported' && (
+              <section className="space-y-3 sm:col-span-2">
+                <Separator />
+                <div className="flex items-start justify-between gap-4 pt-3">
+                  <div className="flex gap-3">
+                    <BellIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                    <div className="space-y-1">
+                      <Label htmlFor="notify">{t('notifyLabel')}</Label>
+                      <p className="text-xs text-muted-foreground">
+                        {opts.notify && permission === 'denied' ? t('notifyBlocked') : t('notifyHint')}
+                      </p>
+                    </div>
+                  </div>
+                  <Switch id="notify" checked={opts.notify} onCheckedChange={toggleNotify} />
+                </div>
+              </section>
+            )}
           </div>
           <CardDescription className="sr-only">{t('settings')}</CardDescription>
         </CollapsibleContent>

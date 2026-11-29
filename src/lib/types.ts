@@ -26,6 +26,8 @@ export type Options = {
   vidQ: 'high' | 'normal' | 'small'
   audBr: number
   pdfDpi: number
+  /** system notification when a conversion finishes in the background */
+  notify: boolean
 }
 
-export const DEFAULT_OPTIONS: Options = { imgQ: 85, imgMax: 0, vidRes: 0, vidQ: 'normal', audBr: 192, pdfDpi: 150 }
+export const DEFAULT_OPTIONS: Options = { imgQ: 85, imgMax: 0, vidRes: 0, vidQ: 'normal', audBr: 192, pdfDpi: 150, notify: true }
