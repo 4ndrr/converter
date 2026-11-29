@@ -3,7 +3,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { TouchTooltip } from '@/components/touch-tooltip'
 import { fmtSize, outputsFor } from '@/lib/engine'
 import { useI18n } from '@/lib/i18n'
 import type { Item } from '@/lib/types'
@@ -79,30 +79,24 @@ export function FileRow({ item, locked, onTarget, onDownload, onRemove }: Props)
 
       <div className="flex shrink-0 items-center gap-0.5">
         {item.status === 'done' && (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button variant="ghost" size="icon-sm" onClick={onDownload} aria-label={t('download')}>
-                <DownloadIcon />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>{t('download')}</TooltipContent>
-          </Tooltip>
-        )}
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              onClick={onRemove}
-              disabled={item.status === 'busy'}
-              aria-label={t('remove')}
-              className="text-muted-foreground"
-            >
-              <XIcon />
+          <TouchTooltip label={t('download')}>
+            <Button variant="ghost" size="icon-sm" onClick={onDownload} aria-label={t('download')}>
+              <DownloadIcon />
             </Button>
-          </TooltipTrigger>
-          <TooltipContent>{t('remove')}</TooltipContent>
-        </Tooltip>
+          </TouchTooltip>
+        )}
+        <TouchTooltip label={t('remove')}>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            onClick={onRemove}
+            disabled={item.status === 'busy'}
+            aria-label={t('remove')}
+            className="text-muted-foreground"
+          >
+            <XIcon />
+          </Button>
+        </TouchTooltip>
       </div>
     </li>
   )

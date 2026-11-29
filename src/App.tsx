@@ -9,7 +9,7 @@ import { StarButton } from '@/components/star-button'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { TouchTooltip } from '@/components/touch-tooltip'
 import {
   NATIVE_IMG, Cancelled, combineToPdf, convert, defaultTarget, download, extOf, fmtSize, killFFmpeg, kindOf, outputsFor, zipFiles,
 } from '@/lib/engine'
@@ -44,7 +44,7 @@ const isLongJob = (list: Item[]) => list.length >= 5 || list.some((i) => i.kind 
 
 let nextId = 1
 
-/** Button with a label; on narrow screens only the icon, with a tooltip. */
+/** Button with a label; on narrow screens only the icon, with a tooltip (long press on touch). */
 function IconLabelButton({ icon, label, variant = 'outline', ...props }: {
   icon: ReactNode
   label: string
@@ -53,14 +53,11 @@ function IconLabelButton({ icon, label, variant = 'outline', ...props }: {
   disabled?: boolean
 }) {
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button variant={variant} size="sm" aria-label={label} {...props}>
-          {icon}<span className="max-sm:hidden">{label}</span>
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent className="sm:hidden">{label}</TooltipContent>
-    </Tooltip>
+    <TouchTooltip label={label} narrowOnly>
+      <Button variant={variant} size="sm" aria-label={label} {...props}>
+        {icon}<span className="max-sm:hidden">{label}</span>
+      </Button>
+    </TouchTooltip>
   )
 }
 
