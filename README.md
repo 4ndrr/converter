@@ -30,12 +30,19 @@ npm start       # serve dist/ at http://localhost:4390
 
 ## Deployment
 
-Every push to `main` builds the app and publishes it to GitHub Pages
-(`.github/workflows/deploy.yml`). The build uses relative paths, so the same output
-works under `/converter/` and at the root of a custom domain.
+The site is hosted on GitHub Pages from the `gh-pages` branch. To publish the
+current code:
 
-To use your own domain: add it under **Settings → Pages → Custom domain** and point a
-DNS `CNAME` record for that (sub)domain to `4ndrr.github.io`.
+```bash
+npm run deploy   # builds and pushes dist/ to gh-pages; live in about a minute
+```
+
+The build uses relative paths, so the same output works under `/converter/` and at
+the root of a custom domain.
+
+**Custom domain:** create a DNS `CNAME` record for your (sub)domain pointing to
+`4ndrr.github.io`, put the domain in `public/CNAME`, run `npm run deploy`, and
+enable **Enforce HTTPS** under Settings → Pages once the certificate is ready.
 
 ## Project structure
 
