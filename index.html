@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Converter</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <meta name="theme-color" content="#2f6df6" />
+    <script>
+      // Apply the theme before React loads, so dark mode doesn't flash white.
+      try {
+        const t = localStorage.getItem('theme') || 'system';
+        const dark = t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.classList.toggle('dark', dark);
+        document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+      } catch {}
+    </script>
+    <script type="module" crossorigin src="./assets/index-Bd0o8gqp.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-Cpd-8IxO.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>

@@ -1,0 +1,1 @@
+var e=new URL(`NotoSansMono_400Regular-BduYXrX5.ttf`,import.meta.url).href;export{e as default};

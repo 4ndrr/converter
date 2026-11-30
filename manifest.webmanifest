@@ -1,0 +1,50 @@
+{
+  "name": "Converter",
+  "short_name": "Converter",
+  "description": "All-in-one file converter that runs entirely in your browser. Nothing is uploaded.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#2f6df6",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "launch_handler": { "client_mode": "focus-existing" },
+  "file_handlers": [
+    {
+      "action": "./",
+      "accept": {
+        "image/*": [".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".avif", ".svg", ".heic", ".heif", ".tif", ".tiff", ".ico", ".psd", ".psb",
+          ".cr2", ".cr3", ".nef", ".arw", ".dng", ".orf", ".rw2", ".raf", ".pef", ".srw"],
+        "video/*": [".mp4", ".mov", ".m4v", ".webm", ".mkv", ".avi", ".wmv", ".flv", ".3gp", ".mpg", ".mpeg", ".ts", ".mts"],
+        "audio/*": [".mp3", ".wav", ".m4a", ".aac", ".ogg", ".oga", ".flac", ".opus", ".wma", ".aiff", ".aif", ".amr", ".caf"],
+        "application/pdf": [".pdf"],
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [".docx"],
+        "application/vnd.oasis.opendocument.text": [".odt"],
+        "application/rtf": [".rtf"],
+        "application/epub+zip": [".epub"],
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [".xlsx"],
+        "application/vnd.ms-excel": [".xls"],
+        "application/vnd.oasis.opendocument.spreadsheet": [".ods"],
+        "application/x-iwork-numbers-sffnumbers": [".numbers"],
+        "text/csv": [".csv", ".tsv"],
+        "application/json": [".json"],
+        "application/yaml": [".yaml", ".yml"],
+        "application/xml": [".xml"],
+        "text/plain": [".txt", ".md", ".markdown", ".srt", ".vtt"],
+        "application/zip": [".zip"],
+        "application/vnd.rar": [".rar"],
+        "application/x-7z-compressed": [".7z"],
+        "application/gzip": [".gz", ".tgz"],
+        "application/x-tar": [".tar"],
+        "font/ttf": [".ttf"],
+        "font/otf": [".otf"],
+        "font/woff": [".woff"],
+        "font/woff2": [".woff2"]
+      }
+    }
+  ]
+}
