@@ -359,3 +359,236 @@ export function convertSubtitles(text, from, to) {
   const clean = (l) => l.replace(/<(?!\/?(b|i|u|font)\b)[^>]+>/g, '');
   return cues.map((c, i) => `${i + 1}\n${normTime(c.start, ',')} --> ${normTime(c.end, ',')}\n${c.text.map(clean).join('\n')}`).join('\n\n') + '\n';
 }
+
+// ---------- Archives ----------
+// libarchive.js (WebAssembly, in a worker) reads ZIP, RAR, 7z, TAR, GZ, BZ2, XZ, CAB, ISO, …
+let archiveReady = null;
+async function loadArchive() {
+  archiveReady ??= import('libarchive.js').then((m) => {
+    m.Archive.init({ workerUrl: new URL(`${import.meta.env.BASE_URL}vendor/libarchive/worker-bundle.js`, location.href).href });
+    return m.Archive;
+  });
+  return archiveReady;
+}
+
+/**
+ * Unpacks an archive. Returns the files with their paths, or `{ single }` for a plain .gz/.bz2/.xz
+ * of one file (not a tarball).
+ * @returns {Promise<{ files: {name: string, blob: Blob}[] } | { single: {name: string, blob: Blob} }>}
+ */
+export async function extractArchive(file, base, t) {
+  const ext = (file.name.match(/\.([^.]+)$/)?.[1] || '').toLowerCase();
+  if (ext === 'gz' && !/\.tar\.gz$/i.test(file.name)) {
+    // A .gz can be one compressed file rather than an archive: check for a tar header inside.
+    const { gunzipSync } = await import('fflate');
+    let data;
+    try { data = gunzipSync(new Uint8Array(await file.arrayBuffer())); } catch { throw new Error(t('errArchive')); }
+    const isTar = data.length > 262 && new TextDecoder().decode(data.subarray(257, 262)) === 'ustar';
+    if (!isTar) return { single: { name: base, blob: new Blob([data]) } };
+    file = new File([data], `${base}.tar`);
+  }
+  const Archive = await loadArchive();
+  let archive;
+  try { archive = await Archive.open(file); } catch { throw new Error(t('errArchive')); }
+  if (await archive.hasEncryptedData()) throw new Error(t('errArchivePassword'));
+  await archive.extractFiles();
+  const list = await archive.getFilesArray();
+  const files = list
+    .filter((e) => e.file instanceof Blob)
+    .map((e) => ({ name: `${e.path || ''}${e.file.name}`.replace(/^(\.\/)+/, ''), blob: e.file }));
+  if (!files.length) throw new Error(t('errArchiveEmpty'));
+  return { files };
+}
+
+/** Builds a gzip-compressed tar (.tgz) from files with paths. */
+export async function makeTarGz(files) {
+  const enc = new TextEncoder();
+  const chunks = [];
+  const octal = (n, len) => n.toString(8).padStart(len - 1, '0') + '\0';
+  const mtime = Math.floor(Date.now() / 1000);
+  for (const f of files) {
+    const data = new Uint8Array(await f.blob.arrayBuffer());
+    const header = new Uint8Array(512);
+    let name = f.name;
+    let prefix = '';
+    if (enc.encode(name).length > 100) { // ustar: split long paths into prefix/name at a "/"
+      const cut = name.lastIndexOf('/', name.length - 1);
+      if (cut > 0) { prefix = name.slice(0, cut); name = name.slice(cut + 1); }
+    }
+    const put = (str, off, len) => header.set(enc.encode(str).subarray(0, len), off);
+    put(name, 0, 100);
+    put('0000644\0', 100, 8);
+    put('0000000\0', 108, 8);
+    put('0000000\0', 116, 8);
+    put(octal(data.length, 12), 124, 12);
+    put(octal(mtime, 12), 136, 12);
+    put('        ', 148, 8); // checksum placeholder (spaces)
+    put('0', 156, 1);
+    put('ustar\0', 257, 6);
+    put('00', 263, 2);
+    put(prefix, 345, 155);
+    const sum = header.reduce((a, b) => a + b, 0);
+    put(octal(sum, 7) + ' ', 148, 8);
+    chunks.push(header, data);
+    const pad = (512 - (data.length % 512)) % 512;
+    if (pad) chunks.push(new Uint8Array(pad));
+  }
+  chunks.push(new Uint8Array(1024)); // two empty blocks end the archive
+  const tar = new Uint8Array(chunks.reduce((n, c) => n + c.length, 0));
+  let o = 0;
+  for (const c of chunks) { tar.set(c, o); o += c.length; }
+  const { gzipSync } = await import('fflate');
+  return new Blob([gzipSync(tar, { level: 6 })], { type: 'application/gzip' });
+}
+
+// ---------- Data formats (JSON, YAML, XML) ----------
+const xmlOpts = { ignoreAttributes: false, attributeNamePrefix: '@_', textNodeName: '#text' };
+
+/** Parses JSON, YAML or XML text into a JS value. */
+export async function parseData(text, ext, t) {
+  try {
+    if (ext === 'json') return JSON.parse(text.replace(/^﻿/, ''));
+    if (ext === 'yaml' || ext === 'yml') return (await import('js-yaml')).load(text);
+    if (ext === 'xml') {
+      const { XMLParser, XMLValidator } = await import('fast-xml-parser');
+      const ok = XMLValidator.validate(text);
+      if (ok !== true) throw new Error(ok.err?.msg || 'invalid XML');
+      const value = new XMLParser({ ...xmlOpts, parseTagValue: true }).parse(text);
+      delete value['?xml'];
+      return value;
+    }
+  } catch (e) {
+    throw new Error(`${t('errData', { fmt: ext.toUpperCase() })}: ${e.message}`);
+  }
+  throw new Error(t('errUnsupported'));
+}
+
+/** XML element names may not contain spaces etc. or start with a digit. */
+function xmlSafeKeys(value) {
+  if (Array.isArray(value)) return value.map(xmlSafeKeys);
+  if (!value || typeof value !== 'object') return value;
+  return Object.fromEntries(Object.entries(value).map(([k, v]) => {
+    let key = k.startsWith('@_') || k === '#text' ? k : k.replace(/[^\w.-]/g, '_');
+    if (/^[^A-Za-z_@#]/.test(key)) key = `_${key}`;
+    return [key, xmlSafeKeys(v)];
+  }));
+}
+
+/** Serialises a JS value as JSON, YAML or XML. */
+export async function serializeData(value, fmt) {
+  if (fmt === 'json') return JSON.stringify(value, null, 2) + '\n';
+  if (fmt === 'yaml') return (await import('js-yaml')).dump(value, { lineWidth: 120, noRefs: true });
+  const { XMLBuilder } = await import('fast-xml-parser');
+  let root = xmlSafeKeys(value);
+  if (Array.isArray(root)) root = { root: { item: root } };
+  else if (!root || typeof root !== 'object') root = { root };
+  else if (Object.keys(root).length !== 1 || Array.isArray(Object.values(root)[0])) root = { root };
+  return '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLBuilder({ ...xmlOpts, format: true, suppressEmptyNode: true }).build(root);
+}
+
+// ---------- Fonts (TTF/OTF ↔ WOFF/WOFF2) ----------
+const tag4 = (u, o = 0) => String.fromCharCode(u[o], u[o + 1], u[o + 2], u[o + 3]);
+
+/** WOFF 1.0 → sfnt (TTF/OTF): inflate each table and rebuild the table directory. */
+async function woffToSfnt(u) {
+  const { unzlibSync } = await import('fflate');
+  const v = new DataView(u.buffer, u.byteOffset, u.byteLength);
+  const flavor = v.getUint32(4);
+  const n = v.getUint16(12);
+  const tables = [];
+  for (let i = 0; i < n; i++) {
+    const e = 44 + i * 20;
+    const off = v.getUint32(e + 4);
+    const comp = v.getUint32(e + 8);
+    const orig = v.getUint32(e + 12);
+    const raw = u.subarray(off, off + comp);
+    tables.push({ tag: v.getUint32(e), checksum: v.getUint32(e + 16), data: comp < orig ? unzlibSync(raw) : raw });
+  }
+  return buildSfnt(flavor, tables);
+}
+
+function buildSfnt(flavor, tables) {
+  const n = tables.length;
+  const pow = 2 ** Math.floor(Math.log2(n));
+  let size = 12 + 16 * n;
+  for (const t of tables) size += (t.data.length + 3) & ~3;
+  const out = new Uint8Array(size);
+  const v = new DataView(out.buffer);
+  v.setUint32(0, flavor);
+  v.setUint16(4, n);
+  v.setUint16(6, pow * 16);
+  v.setUint16(8, Math.log2(pow));
+  v.setUint16(10, n * 16 - pow * 16);
+  let off = 12 + 16 * n;
+  tables.forEach((t, i) => {
+    const e = 12 + i * 16;
+    v.setUint32(e, t.tag);
+    v.setUint32(e + 4, t.checksum);
+    v.setUint32(e + 8, off);
+    v.setUint32(e + 12, t.data.length);
+    out.set(t.data, off);
+    off += (t.data.length + 3) & ~3;
+  });
+  return out;
+}
+
+/** sfnt → WOFF 1.0: zlib-compress each table (kept raw when that isn't smaller). */
+async function sfntToWoff(u) {
+  const { zlibSync } = await import('fflate');
+  const v = new DataView(u.buffer, u.byteOffset, u.byteLength);
+  const n = v.getUint16(4);
+  const entries = [];
+  let sfntSize = 12 + 16 * n;
+  for (let i = 0; i < n; i++) {
+    const e = 12 + i * 16;
+    const off = v.getUint32(e + 8);
+    const len = v.getUint32(e + 12);
+    const raw = u.subarray(off, off + len);
+    const comp = zlibSync(raw, { level: 9 });
+    entries.push({ tag: v.getUint32(e), checksum: v.getUint32(e + 4), orig: len, data: comp.length < len ? comp : raw });
+    sfntSize += (len + 3) & ~3;
+  }
+  let size = 44 + 20 * n;
+  for (const t of entries) size += (t.data.length + 3) & ~3;
+  const out = new Uint8Array(size);
+  const w = new DataView(out.buffer);
+  out.set([0x77, 0x4f, 0x46, 0x46]); // "wOFF"
+  w.setUint32(4, v.getUint32(0));
+  w.setUint32(8, size);
+  w.setUint16(12, n);
+  w.setUint32(16, sfntSize);
+  w.setUint16(20, 1);
+  let off = 44 + 20 * n;
+  entries.forEach((t, i) => {
+    const e = 44 + i * 20;
+    w.setUint32(e, t.tag);
+    w.setUint32(e + 4, off);
+    w.setUint32(e + 8, t.data.length);
+    w.setUint32(e + 12, t.orig);
+    w.setUint32(e + 16, t.checksum);
+    out.set(t.data, off);
+    off += (t.data.length + 3) & ~3;
+  });
+  return out;
+}
+
+/** WOFF2 (Brotli + glyph transforms) via woff2-encoder (Google's woff2 in WebAssembly). */
+const loadWoff2 = () => import('woff2-encoder');
+
+/**
+ * Converts between TTF/OTF, WOFF and WOFF2.
+ * @returns {Promise<{ data: Uint8Array, ext: string }>} ext is ttf/otf by the font's real outline type
+ */
+export async function convertFont(file, target, t) {
+  const u = new Uint8Array(await file.arrayBuffer());
+  const sig = tag4(u);
+  let sfnt;
+  if (sig === 'wOF2') sfnt = await (await loadWoff2()).decompress(u);
+  else if (sig === 'wOFF') sfnt = await woffToSfnt(u);
+  else if (sig === 'OTTO' || sig === 'true' || (u[0] === 0 && u[1] === 1 && u[2] === 0 && u[3] === 0)) sfnt = u;
+  else throw new Error(t('errFont'));
+  const flavorExt = tag4(sfnt) === 'OTTO' ? 'otf' : 'ttf';
+  if (target === 'woff2') return { data: await (await loadWoff2()).compress(sfnt), ext: 'woff2' };
+  if (target === 'woff') return { data: await sfntToWoff(sfnt), ext: 'woff' };
+  return { data: sfnt, ext: flavorExt };
+}

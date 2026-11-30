@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { ArrowLeftRightIcon, FileStackIcon, FolderArchiveIcon, SquareIcon, Trash2Icon } from 'lucide-react'
+import { ArrowLeftRightIcon, ChevronDownIcon, FileArchiveIcon, FileStackIcon, FilmIcon, FolderArchiveIcon, ImagePlayIcon, LayersIcon, SquareIcon, Trash2Icon } from 'lucide-react'
 import { toast } from 'sonner'
 import { DropZone } from '@/components/drop-zone'
 import { PdfEditor } from '@/components/pdf-editor'
@@ -9,10 +9,11 @@ import { SettingsCard } from '@/components/settings-card'
 import { StarButton } from '@/components/star-button'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { TouchTooltip } from '@/components/touch-tooltip'
 import {
-  NATIVE_IMG, Cancelled, baseName, combineToPdf, convert, defaultTarget, download, extOf, fmtSize, ffmpegThreaded, killFFmpeg, kindOf, outputsFor, printHtml, zipFiles,
+  NATIVE_IMG, Cancelled, baseName, combineToPdf, convert, makeSlideshow, defaultTarget, download, extOf, fmtSize, ffmpegThreaded, killFFmpeg, kindOf, outputsFor, printHtml, zipFiles,
 } from '@/lib/engine'
 import { useI18n } from '@/lib/i18n'
 import { targetClass, targetLabel } from '@/lib/targets'
@@ -36,6 +37,7 @@ function loadOptions(): Options {
     vidQ: saved.vidQ === 'high' || saved.vidQ === 'small' ? saved.vidQ : 'normal',
     audBr: num('audBr', [128, 192, 256, 320]),
     pdfDpi: num('pdfDpi', [72, 150, 300]),
+    slideSec: num('slideSec', [0.5, 1, 2, 3, 5]),
     frameAt: num('frameAt', [0, 1, 3, 5, 10]),
     notify: saved.notify !== false,
   }
@@ -214,17 +216,24 @@ export default function App() {
     }
   }
 
-  const combine = async () => {
+  /** Combines the files in the list into one result: a PDF, a GIF/video slideshow, or a ZIP of the originals. */
+  const combine = async (mode: 'pdf' | 'gif' | 'mp4' | 'zip') => {
     if (running) return
-    const sources = itemsRef.current.filter((i) => i.kind === 'image' || i.kind === 'pdf')
-    if (opts.notify && isLongJob(sources) && notifyPermission() === 'default') void requestNotifyPermission()
+    const all = itemsRef.current
+    const sources = mode === 'pdf' ? all.filter((i) => i.kind === 'image' || i.kind === 'pdf')
+      : mode === 'zip' ? all.filter((i) => i.file)
+        : all.filter((i) => i.kind === 'image')
+    if (opts.notify && (mode === 'mp4' || isLongJob(sources)) && notifyPermission() === 'default') void requestNotifyPermission()
     setRunning(true)
     cancelRef.current = false
-    const name = `${t('combinedName')}.pdf`
+    const name = `${t(mode === 'pdf' ? 'combinedName' : mode === 'zip' ? 'packName' : 'slideshowName')}.${mode}`
     const id = nextId++
-    setItems((list) => [...list, { id, name, ext: 'pdf', kind: 'result', target: '', status: 'busy', progress: 0 }])
+    setItems((list) => [...list, { id, name, ext: mode, kind: 'result', target: '', status: 'busy', progress: 0 }])
     try {
-      const blob = await combineToPdf(sources, engineOpts(), ctxFor(id))
+      const ctx = ctxFor(id)
+      const blob = mode === 'pdf' ? await combineToPdf(sources, engineOpts(), ctx)
+        : mode === 'zip' ? await zipFiles(sources.map((i) => ({ name: i.name, blob: i.file! })))
+          : await makeSlideshow(sources, mode, engineOpts(), ctx)
       const result = { blob, name }
       patch(id, { status: 'done', result, progress: 1 })
       download(result)
@@ -253,7 +262,7 @@ export default function App() {
 
   // Dev-only hook for automated testing (stripped from production builds).
   if (import.meta.env.DEV) {
-    Object.assign(window, { __converter: { addFiles, setTarget, setPages, runQueue, items: () => itemsRef.current, ffmpegThreaded, edit: (id: number) => setEditing(itemsRef.current.find((i) => i.id === id) ?? null) } })
+    Object.assign(window, { __converter: { addFiles, setTarget, setPages, runQueue, items: () => itemsRef.current, ffmpegThreaded, combine, edit: (id: number) => setEditing(itemsRef.current.find((i) => i.id === id) ?? null) } })
   }
 
   // ---------- Derived values ----------
@@ -263,6 +272,8 @@ export default function App() {
   const zippable = done.filter((i) => !i.result?.print).length
   const allTargets = useMemo(() => [...new Set(convertible.flatMap((i) => outputsFor(i)))], [convertible])
   const pdfable = convertible.filter((i) => i.kind === 'image' || i.kind === 'pdf').length
+  const images = convertible.filter((i) => i.kind === 'image').length
+  const originals = items.filter((i) => i.file).length
   const total = items.reduce((s, i) => s + (i.file?.size || 0), 0)
   const summary = `${t(items.length === 1 ? 'summaryOne' : 'summaryMany', { n: items.length })} · ${fmtSize(total)}`
     + (done.length ? ` · ${t('doneN', { n: done.length })}` : '')
@@ -326,9 +337,21 @@ export default function App() {
             <CardFooter className="flex-wrap gap-2 border-t bg-muted/40 py-3">
               <IconLabelButton icon={<Trash2Icon />} label={t('clearList')} variant="ghost" onClick={clearAll} disabled={running} />
               <div className="ml-auto flex items-center gap-2">
-                {pdfable >= 2 && (
-                  <IconLabelButton icon={<FileStackIcon />} label={t('combinePdf')} onClick={combine} disabled={running} />
-                )}
+                <DropdownMenu>
+                  <TouchTooltip label={t('combine')} narrowOnly>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="outline" size="sm" disabled={running || originals === 0} aria-label={t('combine')}>
+                        <LayersIcon /><span className="max-sm:hidden">{t('combine')}</span><ChevronDownIcon className="max-sm:hidden" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                  </TouchTooltip>
+                  <DropdownMenuContent align="end" className="min-w-60 [&_[role=menuitem]]:whitespace-nowrap">
+                    <DropdownMenuItem disabled={pdfable < 2} onSelect={() => combine('pdf')}><FileStackIcon />{t('combinePdf')}</DropdownMenuItem>
+                    <DropdownMenuItem disabled={images < 2} onSelect={() => combine('gif')}><ImagePlayIcon />{t('makeGif')}</DropdownMenuItem>
+                    <DropdownMenuItem disabled={images < 2} onSelect={() => combine('mp4')}><FilmIcon />{t('makeVideo')}</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => combine('zip')}><FileArchiveIcon />{t('packZip')}</DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
                 <IconLabelButton icon={<FolderArchiveIcon />} label={t('downloadZip')} onClick={zipAll} disabled={running || zippable < 2} />
               </div>
               {running

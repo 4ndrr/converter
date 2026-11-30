@@ -75,6 +75,10 @@ export function SettingsCard({ opts, onChange }: { opts: Options; onChange: (o: 
                     <span className="w-7 text-right text-xs text-muted-foreground tabular-nums">{opts.imgQ}</span>
                   </div>
                 </Field>
+                <Field label={t('slideSec')} id="slideSec">
+                  <Choice id="slideSec" value={String(opts.slideSec)} onChange={(v) => set('slideSec', Number(v))}
+                    options={['0.5', '1', '2', '3', '5'].map((s) => [s, `${s.replace('.', ',')} s`])} />
+                </Field>
                 <Field label={t('maxSize')} id="imgMax">
                   <Choice id="imgMax" value={String(opts.imgMax)} onChange={(v) => set('imgMax', Number(v))}
                     options={[['0', t('original')], ['3840', '3840 px (4K)'], ['2048', '2048 px'], ['1600', '1600 px'], ['1080', '1080 px'], ['512', '512 px']]} />

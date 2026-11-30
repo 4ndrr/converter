@@ -14,11 +14,14 @@ Built with React, Vite, Tailwind CSS and [shadcn/ui](https://ui.shadcn.com).
 | Audio (MP3, WAV, M4A, FLAC, OGG, OPUS, AIFF, …) | MP3, WAV, M4A, OGG, FLAC, OPUS, AIFF, M4R (iPhone ringtone, max. 40 s) |
 | PDF | PNG/JPG per page, TXT; split pages, extract pages (e.g. `1-3, 5`), rotate |
 | Documents (DOCX, ODT, RTF, EPUB) | PDF (via print dialog), HTML, TXT; DOCX also → Markdown |
-| Spreadsheet (XLSX, XLS, ODS, Numbers, CSV, TSV, JSON) | XLSX, ODS, CSV (one per sheet), JSON |
+| Spreadsheet (XLSX, XLS, ODS, Numbers, CSV, TSV) | XLSX, ODS, CSV (one per sheet), JSON, YAML, XML, HTML table, PDF (via print dialog) |
+| Data (JSON, YAML, XML) | JSON, YAML, XML, CSV, XLSX |
+| Archives (ZIP, RAR, 7z, TAR, GZ, BZ2, XZ, CAB, ISO, …) | ZIP, TAR.GZ (a single .gz file is simply decompressed) |
+| Fonts (TTF, OTF, WOFF, WOFF2) | WOFF2, WOFF, TTF/OTF |
 | Text (TXT, Markdown) | PDF, HTML; Markdown also → TXT |
 | Subtitles (SRT, VTT) | VTT, SRT, TXT |
 
-Also: merge several images/PDFs into one PDF, download everything as a ZIP,
+Also: **Combine** several files into one PDF, a GIF or MP4 slideshow, or a ZIP of the originals; download all results as a ZIP,
 notifications when conversions finish, light/dark/system theme, and five languages
 (English, Dutch, French, German, Spanish).
 

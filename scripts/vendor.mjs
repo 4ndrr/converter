@@ -15,4 +15,9 @@ mkdirSync(out, { recursive: true });
 cpSync(join(root, 'node_modules', '@ffmpeg', 'core', 'dist', 'esm'), join(out, 'ffmpeg-core'), { recursive: true });
 cpSync(join(root, 'node_modules', '@ffmpeg', 'core-mt', 'dist', 'esm'), join(out, 'ffmpeg-core-mt'), { recursive: true });
 cpSync(join(root, 'node_modules', 'coi-serviceworker', 'coi-serviceworker.min.js'), join(root, 'public', 'coi-serviceworker.js'));
+// libarchive.js (RAR, 7z, TAR, …) runs in its own worker that loads its wasm next to itself.
+for (const f of ['worker-bundle.js', 'libarchive.wasm']) {
+  mkdirSync(join(out, 'libarchive'), { recursive: true });
+  cpSync(join(root, 'node_modules', 'libarchive.js', 'dist', f), join(out, 'libarchive', f));
+}
 console.log('vendor ready →', out);

@@ -1,4 +1,4 @@
-import { CaptionsIcon, CheckIcon, DownloadIcon, FilePenLineIcon, PrinterIcon, FileAudioIcon, FileCodeIcon, FileIcon, FileSpreadsheetIcon, FileTextIcon, FileVideoIcon, ImageIcon, Loader2Icon, XIcon } from 'lucide-react'
+import { BracesIcon, CaptionsIcon, FileArchiveIcon, TypeIcon, CheckIcon, DownloadIcon, FilePenLineIcon, PrinterIcon, FileAudioIcon, FileCodeIcon, FileIcon, FileSpreadsheetIcon, FileTextIcon, FileVideoIcon, ImageIcon, Loader2Icon, XIcon } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -19,6 +19,9 @@ const KIND_ICON = {
   sheet: FileSpreadsheetIcon,
   text: FileCodeIcon,
   subtitle: CaptionsIcon,
+  data: BracesIcon,
+  archive: FileArchiveIcon,
+  font: TypeIcon,
   result: FileTextIcon,
 }
 

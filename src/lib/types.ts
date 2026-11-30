@@ -1,5 +1,5 @@
 export type Status = 'ready' | 'busy' | 'done' | 'error' | 'unsupported'
-export type Kind = 'image' | 'video' | 'audio' | 'pdf' | 'doc' | 'sheet' | 'text' | 'subtitle' | 'result'
+export type Kind = 'image' | 'video' | 'audio' | 'pdf' | 'doc' | 'sheet' | 'data' | 'text' | 'subtitle' | 'archive' | 'font' | 'result'
 
 export type Result = { blob: Blob; name: string; /** HTML meant for the print dialog ("Save as PDF") */ print?: boolean }
 
@@ -30,8 +30,10 @@ export type Options = {
   pdfDpi: number
   /** seconds into the video for a still frame (JPG/PNG) */
   frameAt: number
+  /** seconds each image is shown in a GIF/video slideshow */
+  slideSec: number
   /** system notification when a conversion finishes in the background */
   notify: boolean
 }
 
-export const DEFAULT_OPTIONS: Options = { imgQ: 85, imgMax: 0, vidRes: 0, vidQ: 'normal', audBr: 192, pdfDpi: 150, frameAt: 1, notify: true }
+export const DEFAULT_OPTIONS: Options = { imgQ: 85, imgMax: 0, vidRes: 0, vidQ: 'normal', audBr: 192, pdfDpi: 150, frameAt: 1, slideSec: 2, notify: true }

@@ -3,7 +3,7 @@
 //   PDF → pdf.js / pdf-lib, DOCX → mammoth, ZIP → JSZip.
 // The UI passes a ctx: { t, onProgress(p | null), isCancelled(), onEngine(msg) }.
 import { FFmpeg } from '@ffmpeg/ffmpeg';
-import { convertSubtitles, decodePsd, epubToHtml, extractRawPreview, htmlToText, odtToHtml, orientCanvas, rtfToHtml } from './extra-formats.js';
+import { convertFont, convertSubtitles, decodePsd, epubToHtml, extractArchive, extractRawPreview, htmlToText, makeTarGz, odtToHtml, orientCanvas, parseData, rtfToHtml, serializeData } from './extra-formats.js';
 
 // ---------- Formats ----------
 /** PDF operations that show up as "targets" next to the real output formats. */
@@ -32,7 +32,10 @@ export const KINDS = {
   },
   pdf: { in: ['pdf'], out: ['png', 'jpg', 'txt', ...PDF_TOOLS] },
   doc: { in: ['docx', 'odt', 'rtf', 'epub'], out: ['pdf-print', 'html', 'txt', 'md'] },
-  sheet: { in: ['xlsx', 'xls', 'ods', 'numbers', 'csv', 'tsv', 'json'], out: ['xlsx', 'csv', 'json', 'ods'] },
+  sheet: { in: ['xlsx', 'xls', 'ods', 'numbers', 'csv', 'tsv'], out: ['xlsx', 'csv', 'json', 'ods', 'pdf-print', 'html', 'yaml', 'xml'] },
+  data: { in: ['json', 'yaml', 'yml', 'xml'], out: ['json', 'yaml', 'xml', 'csv', 'xlsx'] },
+  archive: { in: ['zip', 'rar', '7z', 'tar', 'gz', 'tgz', 'bz2', 'tbz2', 'xz', 'txz', 'cab', 'iso', 'lzh', 'lha', 'cpio'], out: ['zip', 'tgz'] },
+  font: { in: ['ttf', 'otf', 'woff', 'woff2'], out: ['woff2', 'woff', 'ttf'] },
   subtitle: { in: ['srt', 'vtt'], out: ['vtt', 'srt', 'txt'] },
   text: { in: ['txt', 'md', 'markdown'], out: ['pdf', 'html', 'txt'] },
 };
@@ -46,6 +49,8 @@ export const MIME = {
   ods: 'application/vnd.oasis.opendocument.spreadsheet',
   m4r: 'audio/mp4', aiff: 'audio/aiff', mkv: 'video/x-matroska', avi: 'video/x-msvideo',
   srt: 'application/x-subrip', vtt: 'text/vtt',
+  yaml: 'application/yaml', xml: 'application/xml', tgz: 'application/gzip',
+  ttf: 'font/ttf', otf: 'font/otf', woff: 'font/woff', woff2: 'font/woff2',
 };
 export const NATIVE_IMG = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'avif', 'svg', 'ico'];
 
@@ -70,7 +75,10 @@ export function outputsFor(item) {
   if (item.kind === 'image' && item.ext === 'gif') outs.push('mp4', 'webm');
   if (item.kind === 'text' && item.ext === 'txt') outs = outs.filter((f) => f !== 'txt');
   if (item.kind === 'doc' && item.ext !== 'docx') outs = outs.filter((f) => f !== 'md');
-  if (item.kind === 'subtitle') outs = outs.filter((f) => f !== item.ext);
+  if (['subtitle', 'data', 'archive', 'font'].includes(item.kind)) {
+    const same = { yml: 'yaml', otf: 'ttf', tar: '', gz: '' }[item.ext] ?? item.ext;
+    outs = outs.filter((f) => f !== same && !(item.kind === 'font' && ['ttf', 'otf'].includes(item.ext) && f === 'ttf'));
+  }
   if (item.kind === 'audio' && ['aiff', 'aif'].includes(item.ext)) outs = outs.filter((f) => f !== 'aiff');
   return outs;
 }
@@ -86,6 +94,9 @@ export function defaultTarget(item) {
     case 'sheet': return ['csv', 'tsv', 'json'].includes(e) ? 'xlsx' : 'csv';
     case 'text': return 'pdf';
     case 'subtitle': return e === 'srt' ? 'vtt' : 'srt';
+    case 'data': return e === 'json' ? 'xlsx' : 'json';
+    case 'archive': return e === 'zip' ? 'tgz' : 'zip';
+    case 'font': return ['ttf', 'otf'].includes(e) ? 'woff2' : 'ttf';
     default: return '';
   }
 }
@@ -344,9 +355,12 @@ async function imageToPdfPage(pdf, item, o, ctx) {
 const cellValue = (v) => (v !== null && typeof v === 'object' ? JSON.stringify(v) : v);
 
 async function readWorkbook(item, XLSX, t) {
-  if (item.ext === 'json') {
-    let data;
-    try { data = JSON.parse(await item.file.text()); } catch { throw new Error(t('errSheetEmpty')); }
+  if (item.kind === 'data') {
+    let data = await parseData(await item.file.text(), item.ext, t);
+    // Structured files often wrap their rows (e.g. <orders><order>…</order></orders>): unwrap single keys.
+    while (data && typeof data === 'object' && !Array.isArray(data) && Object.keys(data).length === 1
+      && !Object.values(data).some(Array.isArray) && typeof Object.values(data)[0] === 'object') data = Object.values(data)[0];
+    if (data && typeof data === 'object' && !Array.isArray(data) && !Object.values(data).some(Array.isArray)) data = [data];
     const wb = XLSX.utils.book_new();
     const addSheet = (rows, name) => {
       if (!Array.isArray(rows) || !rows.length) return;
@@ -379,10 +393,21 @@ async function convertSheet(item, target, base, outName, t) {
     const out = XLSX.write(wb, { bookType: target, type: 'array' });
     return { blob: new Blob([out], { type: MIME[target] }), name: outName(target) };
   }
-  if (target === 'json') {
+  if (target === 'json' || target === 'yaml' || target === 'xml') {
     const rows = (n) => XLSX.utils.sheet_to_json(wb.Sheets[n], { defval: null });
-    const data = names.length === 1 ? rows(names[0]) : Object.fromEntries(names.map((n) => [n, rows(n)]));
-    return { blob: new Blob([JSON.stringify(data, null, 2)], { type: MIME.json }), name: outName('json') };
+    let data = names.length === 1 ? rows(names[0]) : Object.fromEntries(names.map((n) => [n, rows(n)]));
+    if (target === 'xml') data = names.length === 1 ? { rows: { row: data } } : { workbook: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, { row: v }])) };
+    return { blob: new Blob([await serializeData(data, target)], { type: MIME[target] }), name: outName(target) };
+  }
+  if (target === 'html' || target === 'pdf-print') {
+    const print = target === 'pdf-print';
+    const tables = names.map((n) => `<section class="sheet">${names.length > 1 ? `<h2>${esc(n)}</h2>` : ''}${
+      XLSX.utils.sheet_to_html(wb.Sheets[n], { header: '', footer: '' })}</section>`).join('\n');
+    const style = `${print ? '@page{size:A4 landscape;margin:1.2cm}body{margin:0;font:9pt/1.35 system-ui,sans-serif}' : 'body{margin:24px;font:14px/1.4 system-ui,sans-serif}'}
+table{border-collapse:collapse;margin-bottom:1.5em}td,th{border:1px solid #bbb;padding:3px 6px;vertical-align:top}
+tr:first-child td{font-weight:600;background:#f3f3f3}tr{break-inside:avoid}h2{font-size:1.1em;margin:0 0 .5em}
+.sheet+.sheet{${print ? 'break-before:page' : 'margin-top:2em'}}`;
+    return { blob: new Blob([htmlPage(base, tables, style)], { type: MIME.html }), name: outName('html'), print };
   }
   // CSV: one file per sheet (ZIP when there are several)
   const files = names.map((n) => ({
@@ -790,6 +815,23 @@ export async function convert(item, o, ctx) {
   if (target === 'pdf-compress') return compressPdf(item, base, ctx);
   if (isTool(target)) return convertPdfTool(item, target, base, outName, ctx);
   if (item.kind === 'sheet') return convertSheet(item, target, base, outName, t);
+  if (item.kind === 'data') {
+    if (target === 'csv' || target === 'xlsx') return convertSheet(item, target, base, outName, t);
+    const value = await parseData(await item.file.text(), item.ext, t);
+    return { blob: new Blob([await serializeData(value, target)], { type: MIME[target] }), name: outName(target) };
+  }
+  if (item.kind === 'archive') {
+    const name = base.replace(/\.tar$/i, '');
+    const res = await extractArchive(item.file, name, t);
+    if (res.single) return res.single; // a plain .gz/.bz2/.xz of one file: just decompress it
+    ctx.onProgress(0.7);
+    if (target === 'tgz') return { blob: await makeTarGz(res.files), name: `${name}.tgz` };
+    return { blob: await zipFiles(res.files), name: name + (item.ext === 'zip' ? `-${t('suffixConverted')}` : '') + '.zip' };
+  }
+  if (item.kind === 'font') {
+    const { data, ext } = await convertFont(item.file, target, t);
+    return { blob: new Blob([data], { type: MIME[ext] }), name: ext === item.ext ? `${base}-${t('suffixConverted')}.${ext}` : `${base}.${ext}` };
+  }
   if (item.kind === 'text') return convertText(item, target, base, outName);
 
   // Video → still frame (JPG/PNG) at the chosen moment; falls back to the first frame for short clips.
@@ -915,6 +957,59 @@ img{max-width:100%}table{border-collapse:collapse}td,th{border:1px solid #ccc;pa
     return { blob: new Blob([html], { type: MIME.html }), name: outName('html'), print };
   }
   throw new Error(t('errUnsupported'));
+}
+
+/**
+ * Turns several images into an animated GIF or an MP4 slideshow (each image shown `o.slideSec` seconds).
+ * Images keep their aspect ratio on a canvas the size of the first one (max 1280 px for video, 640 for GIF).
+ * @param {'gif' | 'mp4'} format
+ */
+export async function makeSlideshow(sources, format, o, ctx) {
+  const ff = await getFFmpeg(ctx);
+  const max = format === 'gif' ? 640 : 1280;
+  const first = await decodeImage(sources[0], ctx);
+  const s0 = Math.min(1, max / (first.naturalWidth || max), max / (first.naturalHeight || max));
+  const W = Math.max(2, Math.round(((first.naturalWidth || max) * s0) / 2) * 2); // even sizes for H.264
+  const H = Math.max(2, Math.round(((first.naturalHeight || max) * s0) / 2) * 2);
+  const names = [];
+  ffBusy = true;
+  try {
+    for (const [i, src] of sources.entries()) {
+      check(ctx);
+      const img = i === 0 ? first : await decodeImage(src, ctx);
+      const c = document.createElement('canvas');
+      c.width = W;
+      c.height = H;
+      const g = c.getContext('2d');
+      g.fillStyle = format === 'gif' ? '#ffffff' : '#000000';
+      g.fillRect(0, 0, W, H);
+      const iw = img.naturalWidth || W;
+      const ih = img.naturalHeight || H;
+      const sc = Math.min(W / iw, H / ih);
+      g.drawImage(img, (W - iw * sc) / 2, (H - ih * sc) / 2, iw * sc, ih * sc);
+      const name = `slide_${String(i).padStart(4, '0')}.png`;
+      await ff.writeFile(name, new Uint8Array(await (await toBlob(c, 'image/png', 1, ctx.t)).arrayBuffer()));
+      names.push(name);
+      ctx.onProgress(((i + 1) / sources.length) * 0.6);
+    }
+    const out = `slides.${format}`;
+    const rate = `1/${o.slideSec}`;
+    const args = format === 'gif'
+      ? ['-framerate', rate, '-i', 'slide_%04d.png', ...threadArgs(), '-vf', 'split[a][b];[a]palettegen[p];[b][p]paletteuse', '-loop', '0', '-y', out]
+      : ['-framerate', rate, '-i', 'slide_%04d.png', ...threadArgs(), '-c:v', 'libx264', '-preset', 'veryfast', '-r', '25',
+        '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-y', out];
+    let code;
+    try { code = await ff.exec(args); } catch (e) { resetFFmpeg(); throw e; }
+    check(ctx);
+    if (code !== 0) throw new Error(ctx.t('errCode', { code }));
+    const data = await ff.readFile(out);
+    await ff.deleteFile(out).catch(() => {});
+    ctx.onProgress(1);
+    return new Blob([data], { type: MIME[format] });
+  } finally {
+    ffBusy = false;
+    for (const n of names) await ff.deleteFile(n).catch(() => {});
+  }
 }
 
 /** Merges images and PDFs (in order) into a single PDF. */

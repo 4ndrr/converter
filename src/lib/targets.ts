@@ -12,9 +12,12 @@ const TOOL_KEYS: Record<string, string> = {
   'pdf-print': 'toolPrintPdf',
 }
 
+/** Formats whose plain upper-case extension would be unclear. */
+const FORMAT_LABELS: Record<string, string> = { ttf: 'TTF / OTF', tgz: 'TAR.GZ' }
+
 /** Readable label for a target: "JPG" for formats, a translated action for PDF tools. */
 export function targetLabel(target: string, t: TFn) {
-  return isAction(target) ? t(TOOL_KEYS[target]) : target.toUpperCase()
+  return isAction(target) ? t(TOOL_KEYS[target]) : FORMAT_LABELS[target] ?? target.toUpperCase()
 }
 
 /** Formats are shown in a monospace badge style; actions as normal text. */

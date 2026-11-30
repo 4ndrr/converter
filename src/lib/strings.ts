@@ -11,6 +11,7 @@ export const LANGS: Record<string, string> = {
 
 export const STRINGS: Record<string, Record<string, string>> = {
   en: {
+    combine: 'Combine', makeGif: 'Make GIF slideshow', makeVideo: 'Make video slideshow (MP4)', packZip: 'Pack originals into ZIP', slideSec: 'Seconds per image (slideshow)', slideshowName: 'slideshow', packName: 'files', errArchive: 'Could not open this archive', errArchivePassword: 'Password-protected archives aren’t supported', errArchiveEmpty: 'This archive is empty', errData: 'Could not read this file as {fmt}', errFont: 'Not a valid font file',
     toolCompress: 'Compress', toolDelete: 'Delete pages', compressHint: 'Pages become images: smaller file, but text can no longer be selected.', errNoSmaller: 'This PDF can’t be made any smaller', errDeleteAll: 'That would delete every page', suffixCompressed: 'compressed', suffixEdited: 'edited',
     editPages: 'Edit pages', editorHint: 'Drag to reorder · click a page to sign it', save: 'Save PDF', cancel: 'Cancel', loadingPages: 'Loading pages…',
     rotateLeft: 'Rotate left', rotateRight: 'Rotate right', deletePage: 'Delete page', restorePage: 'Restore page', moveLeft: 'Move back', moveRight: 'Move forward',
@@ -48,6 +49,7 @@ export const STRINGS: Record<string, Record<string, string>> = {
     suffixConverted: 'converted', combinedName: 'combined', zipName: 'converted', pastedName: 'pasted',
   },
   nl: {
+    combine: 'Combineren', makeGif: 'GIF-diavoorstelling maken', makeVideo: 'Video-diavoorstelling maken (MP4)', packZip: 'Originelen inpakken als ZIP', slideSec: 'Seconden per afbeelding (diavoorstelling)', slideshowName: 'diavoorstelling', packName: 'bestanden', errArchive: 'Kon dit archief niet openen', errArchivePassword: 'Archieven met een wachtwoord worden niet ondersteund', errArchiveEmpty: 'Dit archief is leeg', errData: 'Kon dit bestand niet lezen als {fmt}', errFont: 'Geen geldig lettertypebestand',
     toolCompress: 'Verkleinen', toolDelete: 'Pagina’s verwijderen', compressHint: 'Pagina’s worden afbeeldingen: kleiner bestand, maar tekst is niet meer te selecteren.', errNoSmaller: 'Deze PDF kan niet kleiner', errDeleteAll: 'Dan blijft er geen enkele pagina over', suffixCompressed: 'verkleind', suffixEdited: 'bewerkt',
     editPages: 'Pagina’s bewerken', editorHint: 'Sleep om de volgorde te wijzigen · klik op een pagina om te ondertekenen', save: 'PDF opslaan', cancel: 'Annuleer', loadingPages: 'Pagina’s laden…',
     rotateLeft: 'Draai links', rotateRight: 'Draai rechts', deletePage: 'Pagina verwijderen', restorePage: 'Pagina terugzetten', moveLeft: 'Naar voren', moveRight: 'Naar achteren',
@@ -85,6 +87,7 @@ export const STRINGS: Record<string, Record<string, string>> = {
     suffixConverted: 'geconverteerd', combinedName: 'gecombineerd', zipName: 'geconverteerd', pastedName: 'geplakt',
   },
   fr: {
+    combine: 'Combiner', makeGif: 'Créer un diaporama GIF', makeVideo: 'Créer un diaporama vidéo (MP4)', packZip: 'Compresser les originaux en ZIP', slideSec: 'Secondes par image (diaporama)', slideshowName: 'diaporama', packName: 'fichiers', errArchive: 'Impossible d’ouvrir cette archive', errArchivePassword: 'Les archives protégées par mot de passe ne sont pas prises en charge', errArchiveEmpty: 'Cette archive est vide', errData: 'Impossible de lire ce fichier en {fmt}', errFont: 'Fichier de police non valide',
     toolCompress: 'Compresser', toolDelete: 'Supprimer des pages', compressHint: 'Les pages deviennent des images : fichier plus léger, mais le texte n’est plus sélectionnable.', errNoSmaller: 'Ce PDF ne peut pas être plus léger', errDeleteAll: 'Cela supprimerait toutes les pages', suffixCompressed: 'compresse', suffixEdited: 'modifie',
     editPages: 'Modifier les pages', editorHint: 'Glissez pour réordonner · cliquez sur une page pour la signer', save: 'Enregistrer le PDF', cancel: 'Annuler', loadingPages: 'Chargement des pages…',
     rotateLeft: 'Pivoter à gauche', rotateRight: 'Pivoter à droite', deletePage: 'Supprimer la page', restorePage: 'Restaurer la page', moveLeft: 'Avancer', moveRight: 'Reculer',
@@ -122,6 +125,7 @@ export const STRINGS: Record<string, Record<string, string>> = {
     suffixConverted: 'converti', combinedName: 'fusionne', zipName: 'convertis', pastedName: 'colle',
   },
   de: {
+    combine: 'Kombinieren', makeGif: 'GIF-Diashow erstellen', makeVideo: 'Video-Diashow erstellen (MP4)', packZip: 'Originale als ZIP packen', slideSec: 'Sekunden pro Bild (Diashow)', slideshowName: 'diashow', packName: 'dateien', errArchive: 'Dieses Archiv konnte nicht geöffnet werden', errArchivePassword: 'Passwortgeschützte Archive werden nicht unterstützt', errArchiveEmpty: 'Dieses Archiv ist leer', errData: 'Diese Datei konnte nicht als {fmt} gelesen werden', errFont: 'Keine gültige Schriftdatei',
     toolCompress: 'Verkleinern', toolDelete: 'Seiten löschen', compressHint: 'Seiten werden zu Bildern: kleinere Datei, aber Text ist nicht mehr markierbar.', errNoSmaller: 'Dieses PDF lässt sich nicht verkleinern', errDeleteAll: 'Dann bliebe keine Seite übrig', suffixCompressed: 'verkleinert', suffixEdited: 'bearbeitet',
     editPages: 'Seiten bearbeiten', editorHint: 'Ziehen zum Umsortieren · Seite anklicken zum Unterschreiben', save: 'PDF speichern', cancel: 'Abbrechen', loadingPages: 'Seiten werden geladen…',
     rotateLeft: 'Nach links drehen', rotateRight: 'Nach rechts drehen', deletePage: 'Seite löschen', restorePage: 'Seite wiederherstellen', moveLeft: 'Nach vorne', moveRight: 'Nach hinten',
@@ -159,6 +163,7 @@ export const STRINGS: Record<string, Record<string, string>> = {
     suffixConverted: 'konvertiert', combinedName: 'zusammengefuegt', zipName: 'konvertiert', pastedName: 'eingefuegt',
   },
   es: {
+    combine: 'Combinar', makeGif: 'Crear presentación GIF', makeVideo: 'Crear presentación de vídeo (MP4)', packZip: 'Empaquetar originales en ZIP', slideSec: 'Segundos por imagen (presentación)', slideshowName: 'presentacion', packName: 'archivos', errArchive: 'No se pudo abrir este archivo comprimido', errArchivePassword: 'No se admiten archivos comprimidos con contraseña', errArchiveEmpty: 'Este archivo comprimido está vacío', errData: 'No se pudo leer este archivo como {fmt}', errFont: 'No es un archivo de fuente válido',
     toolCompress: 'Comprimir', toolDelete: 'Eliminar páginas', compressHint: 'Las páginas se convierten en imágenes: archivo más pequeño, pero el texto ya no se puede seleccionar.', errNoSmaller: 'Este PDF no se puede reducir más', errDeleteAll: 'Eso eliminaría todas las páginas', suffixCompressed: 'comprimido', suffixEdited: 'editado',
     editPages: 'Editar páginas', editorHint: 'Arrastra para reordenar · haz clic en una página para firmarla', save: 'Guardar PDF', cancel: 'Cancelar', loadingPages: 'Cargando páginas…',
     rotateLeft: 'Girar a la izquierda', rotateRight: 'Girar a la derecha', deletePage: 'Eliminar página', restorePage: 'Restaurar página', moveLeft: 'Mover antes', moveRight: 'Mover después',
