@@ -5,8 +5,9 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Converter</title>
-    <!-- Enables cross-origin isolation (needed for multi-threaded ffmpeg) on hosts without custom headers. -->
-    <script src="./coi-serviceworker.js"></script>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <meta name="theme-color" content="#2f6df6" />
     <script>
       // Apply the theme before React loads, so dark mode doesn't flash white.
       try {

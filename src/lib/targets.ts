@@ -10,6 +10,7 @@ const TOOL_KEYS: Record<string, string> = {
   'pdf-rot-l': 'toolRotL',
   'pdf-rot-180': 'toolRot180',
   'pdf-print': 'toolPrintPdf',
+  'ocr-txt': 'toolOcr',
 }
 
 /** Formats whose plain upper-case extension would be unclear. */

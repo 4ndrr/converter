@@ -2,4 +2,3 @@ node_modules/
 public/vendor/
 dist/
 .DS_Store
-public/coi-serviceworker.js

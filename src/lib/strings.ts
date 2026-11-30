@@ -11,6 +11,10 @@ export const LANGS: Record<string, string> = {
 
 export const STRINGS: Record<string, Record<string, string>> = {
   en: {
+    errNoStream: 'This file has no sound or picture for this format (e.g. a silent video to MP3)',
+    installApp: 'Install app',
+    toolOcr: 'Text (OCR)', ocrLoading: 'Loading text recognition (first time: language data is downloaded)…',
+    trim: 'Trim', trimStart: 'Start', trimEnd: 'End', trimEndPlaceholder: 'end', trimHint: 'e.g. 0:15 → 1:30', errTrim: 'Enter valid times, with the end after the start (e.g. 0:15 → 1:30)', exactSize: 'Exact size…', widthHeight: 'Width × height', width: 'Width', height: 'Height', fit: 'Fit', fitCover: 'Crop to fill', fitContain: 'Fit inside', maxFileSize: 'Max. file size', noLimit: 'No limit', metadataNote: 'Converting images also removes metadata such as GPS location and camera details.',
     combine: 'Combine', makeGif: 'Make GIF slideshow', makeVideo: 'Make video slideshow (MP4)', packZip: 'Pack originals into ZIP', slideSec: 'Seconds per image (slideshow)', slideshowName: 'slideshow', packName: 'files', errArchive: 'Could not open this archive', errArchivePassword: 'Password-protected archives aren’t supported', errArchiveEmpty: 'This archive is empty', errData: 'Could not read this file as {fmt}', errFont: 'Not a valid font file',
     toolCompress: 'Compress', toolDelete: 'Delete pages', compressHint: 'Pages become images: smaller file, but text can no longer be selected.', errNoSmaller: 'This PDF can’t be made any smaller', errDeleteAll: 'That would delete every page', suffixCompressed: 'compressed', suffixEdited: 'edited',
     editPages: 'Edit pages', editorHint: 'Drag to reorder · click a page to sign it', save: 'Save PDF', cancel: 'Cancel', loadingPages: 'Loading pages…',
@@ -49,6 +53,10 @@ export const STRINGS: Record<string, Record<string, string>> = {
     suffixConverted: 'converted', combinedName: 'combined', zipName: 'converted', pastedName: 'pasted',
   },
   nl: {
+    errNoStream: 'Dit bestand heeft geen geluid of beeld voor dit formaat (bv. een video zonder geluid naar MP3)',
+    installApp: 'App installeren',
+    toolOcr: 'Tekst (OCR)', ocrLoading: 'Tekstherkenning laden (eerste keer: taaldata wordt gedownload)…',
+    trim: 'Inkorten', trimStart: 'Begin', trimEnd: 'Einde', trimEndPlaceholder: 'einde', trimHint: 'bv. 0:15 → 1:30', errTrim: 'Vul geldige tijden in, met het einde na het begin (bv. 0:15 → 1:30)', exactSize: 'Exact formaat…', widthHeight: 'Breedte × hoogte', width: 'Breedte', height: 'Hoogte', fit: 'Passen', fitCover: 'Bijsnijden tot vullend', fitContain: 'Volledig tonen', maxFileSize: 'Max. bestandsgrootte', noLimit: 'Geen limiet', metadataNote: 'Bij het omzetten van afbeeldingen verdwijnt ook metadata zoals GPS-locatie en cameragegevens.',
     combine: 'Combineren', makeGif: 'GIF-diavoorstelling maken', makeVideo: 'Video-diavoorstelling maken (MP4)', packZip: 'Originelen inpakken als ZIP', slideSec: 'Seconden per afbeelding (diavoorstelling)', slideshowName: 'diavoorstelling', packName: 'bestanden', errArchive: 'Kon dit archief niet openen', errArchivePassword: 'Archieven met een wachtwoord worden niet ondersteund', errArchiveEmpty: 'Dit archief is leeg', errData: 'Kon dit bestand niet lezen als {fmt}', errFont: 'Geen geldig lettertypebestand',
     toolCompress: 'Verkleinen', toolDelete: 'Pagina’s verwijderen', compressHint: 'Pagina’s worden afbeeldingen: kleiner bestand, maar tekst is niet meer te selecteren.', errNoSmaller: 'Deze PDF kan niet kleiner', errDeleteAll: 'Dan blijft er geen enkele pagina over', suffixCompressed: 'verkleind', suffixEdited: 'bewerkt',
     editPages: 'Pagina’s bewerken', editorHint: 'Sleep om de volgorde te wijzigen · klik op een pagina om te ondertekenen', save: 'PDF opslaan', cancel: 'Annuleer', loadingPages: 'Pagina’s laden…',
@@ -87,6 +95,10 @@ export const STRINGS: Record<string, Record<string, string>> = {
     suffixConverted: 'geconverteerd', combinedName: 'gecombineerd', zipName: 'geconverteerd', pastedName: 'geplakt',
   },
   fr: {
+    errNoStream: 'Ce fichier n’a ni son ni image pour ce format (ex. une vidéo muette en MP3)',
+    installApp: 'Installer l’app',
+    toolOcr: 'Texte (OCR)', ocrLoading: 'Chargement de la reconnaissance de texte (première fois : téléchargement des données de langue)…',
+    trim: 'Couper', trimStart: 'Début', trimEnd: 'Fin', trimEndPlaceholder: 'fin', trimHint: 'ex. 0:15 → 1:30', errTrim: 'Indiquez des temps valides, la fin après le début (ex. 0:15 → 1:30)', exactSize: 'Taille exacte…', widthHeight: 'Largeur × hauteur', width: 'Largeur', height: 'Hauteur', fit: 'Ajustement', fitCover: 'Recadrer pour remplir', fitContain: 'Afficher en entier', maxFileSize: 'Taille de fichier max.', noLimit: 'Aucune limite', metadataNote: 'La conversion d’images supprime aussi les métadonnées comme la position GPS et l’appareil photo.',
     combine: 'Combiner', makeGif: 'Créer un diaporama GIF', makeVideo: 'Créer un diaporama vidéo (MP4)', packZip: 'Compresser les originaux en ZIP', slideSec: 'Secondes par image (diaporama)', slideshowName: 'diaporama', packName: 'fichiers', errArchive: 'Impossible d’ouvrir cette archive', errArchivePassword: 'Les archives protégées par mot de passe ne sont pas prises en charge', errArchiveEmpty: 'Cette archive est vide', errData: 'Impossible de lire ce fichier en {fmt}', errFont: 'Fichier de police non valide',
     toolCompress: 'Compresser', toolDelete: 'Supprimer des pages', compressHint: 'Les pages deviennent des images : fichier plus léger, mais le texte n’est plus sélectionnable.', errNoSmaller: 'Ce PDF ne peut pas être plus léger', errDeleteAll: 'Cela supprimerait toutes les pages', suffixCompressed: 'compresse', suffixEdited: 'modifie',
     editPages: 'Modifier les pages', editorHint: 'Glissez pour réordonner · cliquez sur une page pour la signer', save: 'Enregistrer le PDF', cancel: 'Annuler', loadingPages: 'Chargement des pages…',
@@ -125,6 +137,10 @@ export const STRINGS: Record<string, Record<string, string>> = {
     suffixConverted: 'converti', combinedName: 'fusionne', zipName: 'convertis', pastedName: 'colle',
   },
   de: {
+    errNoStream: 'Diese Datei hat keinen Ton bzw. kein Bild für dieses Format (z. B. stummes Video zu MP3)',
+    installApp: 'App installieren',
+    toolOcr: 'Text (OCR)', ocrLoading: 'Texterkennung wird geladen (beim ersten Mal werden Sprachdaten heruntergeladen)…',
+    trim: 'Kürzen', trimStart: 'Anfang', trimEnd: 'Ende', trimEndPlaceholder: 'Ende', trimHint: 'z. B. 0:15 → 1:30', errTrim: 'Gültige Zeiten eingeben, Ende nach Anfang (z. B. 0:15 → 1:30)', exactSize: 'Exakte Größe…', widthHeight: 'Breite × Höhe', width: 'Breite', height: 'Höhe', fit: 'Einpassen', fitCover: 'Zuschneiden (füllend)', fitContain: 'Ganz anzeigen', maxFileSize: 'Max. Dateigröße', noLimit: 'Keine Grenze', metadataNote: 'Beim Umwandeln von Bildern werden auch Metadaten wie GPS-Ort und Kameradaten entfernt.',
     combine: 'Kombinieren', makeGif: 'GIF-Diashow erstellen', makeVideo: 'Video-Diashow erstellen (MP4)', packZip: 'Originale als ZIP packen', slideSec: 'Sekunden pro Bild (Diashow)', slideshowName: 'diashow', packName: 'dateien', errArchive: 'Dieses Archiv konnte nicht geöffnet werden', errArchivePassword: 'Passwortgeschützte Archive werden nicht unterstützt', errArchiveEmpty: 'Dieses Archiv ist leer', errData: 'Diese Datei konnte nicht als {fmt} gelesen werden', errFont: 'Keine gültige Schriftdatei',
     toolCompress: 'Verkleinern', toolDelete: 'Seiten löschen', compressHint: 'Seiten werden zu Bildern: kleinere Datei, aber Text ist nicht mehr markierbar.', errNoSmaller: 'Dieses PDF lässt sich nicht verkleinern', errDeleteAll: 'Dann bliebe keine Seite übrig', suffixCompressed: 'verkleinert', suffixEdited: 'bearbeitet',
     editPages: 'Seiten bearbeiten', editorHint: 'Ziehen zum Umsortieren · Seite anklicken zum Unterschreiben', save: 'PDF speichern', cancel: 'Abbrechen', loadingPages: 'Seiten werden geladen…',
@@ -163,6 +179,10 @@ export const STRINGS: Record<string, Record<string, string>> = {
     suffixConverted: 'konvertiert', combinedName: 'zusammengefuegt', zipName: 'konvertiert', pastedName: 'eingefuegt',
   },
   es: {
+    errNoStream: 'Este archivo no tiene sonido ni imagen para este formato (p. ej. un vídeo sin sonido a MP3)',
+    installApp: 'Instalar app',
+    toolOcr: 'Texto (OCR)', ocrLoading: 'Cargando el reconocimiento de texto (la primera vez se descargan los datos del idioma)…',
+    trim: 'Recortar', trimStart: 'Inicio', trimEnd: 'Fin', trimEndPlaceholder: 'fin', trimHint: 'p. ej. 0:15 → 1:30', errTrim: 'Indica tiempos válidos, con el fin después del inicio (p. ej. 0:15 → 1:30)', exactSize: 'Tamaño exacto…', widthHeight: 'Ancho × alto', width: 'Ancho', height: 'Alto', fit: 'Ajuste', fitCover: 'Recortar para llenar', fitContain: 'Mostrar completo', maxFileSize: 'Tamaño máx. de archivo', noLimit: 'Sin límite', metadataNote: 'Al convertir imágenes también se eliminan metadatos como la ubicación GPS y la cámara.',
     combine: 'Combinar', makeGif: 'Crear presentación GIF', makeVideo: 'Crear presentación de vídeo (MP4)', packZip: 'Empaquetar originales en ZIP', slideSec: 'Segundos por imagen (presentación)', slideshowName: 'presentacion', packName: 'archivos', errArchive: 'No se pudo abrir este archivo comprimido', errArchivePassword: 'No se admiten archivos comprimidos con contraseña', errArchiveEmpty: 'Este archivo comprimido está vacío', errData: 'No se pudo leer este archivo como {fmt}', errFont: 'No es un archivo de fuente válido',
     toolCompress: 'Comprimir', toolDelete: 'Eliminar páginas', compressHint: 'Las páginas se convierten en imágenes: archivo más pequeño, pero el texto ya no se puede seleccionar.', errNoSmaller: 'Este PDF no se puede reducir más', errDeleteAll: 'Eso eliminaría todas las páginas', suffixCompressed: 'comprimido', suffixEdited: 'editado',
     editPages: 'Editar páginas', editorHint: 'Arrastra para reordenar · haz clic en una página para firmarla', save: 'Guardar PDF', cancel: 'Cancelar', loadingPages: 'Cargando páginas…',

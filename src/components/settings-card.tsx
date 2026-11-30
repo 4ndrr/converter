@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { BellIcon, ChevronDownIcon, SlidersHorizontalIcon } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
@@ -81,8 +82,32 @@ export function SettingsCard({ opts, onChange }: { opts: Options; onChange: (o: 
                 </Field>
                 <Field label={t('maxSize')} id="imgMax">
                   <Choice id="imgMax" value={String(opts.imgMax)} onChange={(v) => set('imgMax', Number(v))}
-                    options={[['0', t('original')], ['3840', '3840 px (4K)'], ['2048', '2048 px'], ['1600', '1600 px'], ['1080', '1080 px'], ['512', '512 px']]} />
+                    options={[['0', t('original')], ['3840', '3840 px (4K)'], ['2048', '2048 px'], ['1600', '1600 px'], ['1080', '1080 px'], ['512', '512 px'], ['-1', t('exactSize')]]} />
                 </Field>
+                {opts.imgMax === -1 && (
+                  <>
+                    <Field label={t('widthHeight')} id="imgW">
+                      <div className="flex w-36 items-center gap-1 text-xs text-muted-foreground">
+                        <Input id="imgW" inputMode="numeric" className="h-7 text-xs tabular-nums" value={opts.imgW || ''} placeholder="auto"
+                          onChange={(e) => set('imgW', Math.min(10000, Math.max(0, parseInt(e.target.value, 10) || 0)))} aria-label={t('width')} />
+                        ×
+                        <Input id="imgH" inputMode="numeric" className="h-7 text-xs tabular-nums" value={opts.imgH || ''} placeholder="auto"
+                          onChange={(e) => set('imgH', Math.min(10000, Math.max(0, parseInt(e.target.value, 10) || 0)))} aria-label={t('height')} />
+                      </div>
+                    </Field>
+                    {opts.imgW > 0 && opts.imgH > 0 && (
+                      <Field label={t('fit')} id="imgFit">
+                        <Choice id="imgFit" value={opts.imgFit} onChange={(v) => set('imgFit', v as Options['imgFit'])}
+                          options={[['cover', t('fitCover')], ['contain', t('fitContain')]]} />
+                      </Field>
+                    )}
+                  </>
+                )}
+                <Field label={t('maxFileSize')} id="maxKB">
+                  <Choice id="maxKB" value={String(opts.maxKB)} onChange={(v) => set('maxKB', Number(v))}
+                    options={[['0', t('noLimit')], ['100', '100 KB'], ['250', '250 KB'], ['500', '500 KB'], ['1000', '1 MB'], ['2000', '2 MB'], ['5000', '5 MB']]} />
+                </Field>
+                <p className="text-xs text-muted-foreground">{t('metadataNote')}</p>
               </CardContent>
             </section>
             <section className="space-y-3">

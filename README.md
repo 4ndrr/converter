@@ -21,6 +21,13 @@ Built with React, Vite, Tailwind CSS and [shadcn/ui](https://ui.shadcn.com).
 | Text (TXT, Markdown) | PDF, HTML; Markdown also → TXT |
 | Subtitles (SRT, VTT) | VTT, SRT, TXT |
 
+**Editing while converting:** trim video and audio (start/end time), resize images to an exact size (crop to
+fill or fit inside), keep images under a maximum file size, and read text from photos and scanned PDFs (OCR).
+Converting images also removes metadata such as GPS location.
+
+**Works as an app:** install it (Chrome/Edge: install button; Safari: File → Add to Dock), open files with
+*Open with → Converter*, and use it offline — every engine you've used once is kept by the service worker.
+
 Also: **Combine** several files into one PDF, a GIF or MP4 slideshow, or a ZIP of the originals; download all results as a ZIP,
 notifications when conversions finish, light/dark/system theme, and five languages
 (English, Dutch, French, German, Spanish).
@@ -32,6 +39,7 @@ On macOS, double-click `Converter.command` (it builds the app and opens http://l
 ```bash
 npm install     # once; also copies the ffmpeg core to public/vendor
 npm run dev     # develop with hot reload at http://localhost:4390
+npm test        # unit tests for the conversion logic (Vitest)
 npm run build   # production build in dist/
 npm start       # serve dist/ at http://localhost:4390
 ```
@@ -42,7 +50,7 @@ The site is hosted on GitHub Pages from the `gh-pages` branch. To publish the
 current code:
 
 ```bash
-npm run deploy   # builds and pushes dist/ to gh-pages; live in about a minute
+npm run deploy   # runs the tests, builds and pushes dist/ to gh-pages; live in about a minute
 ```
 
 The build uses relative paths, so the same output works under `/converter/` and at
@@ -73,6 +81,8 @@ enable **Enforce HTTPS** under Settings → Pages once the certificate is ready.
   sensor data, so it looks like the camera's own JPEG; no RAW editing (white balance, exposure).
 - **Photoshop:** uses the merged image stored in the file; PSDs saved without *Maximize compatibility*
   don't have one.
+- **OCR:** text recognition (Tesseract) downloads the language data from jsDelivr the first time; after that
+  it works offline. Results are good for printed text, weaker for handwriting.
 - **AVIF:** created by the browser where possible (Safari), otherwise with a WebAssembly encoder
   ([jSquash](https://github.com/jamsinclair/jSquash)), loaded only when you pick AVIF.
 - **Text → PDF:** Western European text uses the standard PDF fonts (tiny files). Other Latin scripts,

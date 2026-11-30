@@ -17,13 +17,23 @@ export type Item = {
   error?: string
   /** page ranges for the "extract pages" PDF action, e.g. "1-3, 5" */
   pages?: string
+  /** trim range for video/audio, e.g. "0:15" and "1:30" (empty = from start / to end) */
+  trimStart?: string
+  trimEnd?: string
   /** object URL for a thumbnail (only images the browser can display natively) */
   preview?: string
 }
 
 export type Options = {
   imgQ: number // 40..100
+  /** 0 = original, > 0 = longest side in px, -1 = exact size (imgW × imgH) */
   imgMax: number
+  imgW: number
+  imgH: number
+  /** exact size: "cover" crops to fill, "contain" fits inside with padding */
+  imgFit: 'cover' | 'contain'
+  /** maximum output size in KB for images (0 = no limit) */
+  maxKB: number
   vidRes: number
   vidQ: 'high' | 'normal' | 'small'
   audBr: number
@@ -36,4 +46,4 @@ export type Options = {
   notify: boolean
 }
 
-export const DEFAULT_OPTIONS: Options = { imgQ: 85, imgMax: 0, vidRes: 0, vidQ: 'normal', audBr: 192, pdfDpi: 150, frameAt: 1, slideSec: 2, notify: true }
+export const DEFAULT_OPTIONS: Options = { imgQ: 85, imgMax: 0, imgW: 1080, imgH: 1080, imgFit: 'cover', maxKB: 0, vidRes: 0, vidQ: 'normal', audBr: 192, pdfDpi: 150, frameAt: 1, slideSec: 2, notify: true }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { ArrowLeftRightIcon, ChevronDownIcon, FileArchiveIcon, FileStackIcon, FilmIcon, FolderArchiveIcon, ImagePlayIcon, LayersIcon, SquareIcon, Trash2Icon } from 'lucide-react'
+import { MonitorDownIcon, ArrowLeftRightIcon, ChevronDownIcon, FileArchiveIcon, FileStackIcon, FilmIcon, FolderArchiveIcon, ImagePlayIcon, LayersIcon, SquareIcon, Trash2Icon } from 'lucide-react'
 import { toast } from 'sonner'
 import { DropZone } from '@/components/drop-zone'
 import { PdfEditor } from '@/components/pdf-editor'
@@ -32,7 +32,11 @@ function loadOptions(): Options {
   const q = Number(saved.imgQ)
   return {
     imgQ: Number.isFinite(q) && q >= 40 && q <= 100 ? Math.round(q) : DEFAULT_OPTIONS.imgQ,
-    imgMax: num('imgMax', [0, 3840, 2048, 1600, 1080, 512]),
+    imgMax: num('imgMax', [0, 3840, 2048, 1600, 1080, 512, -1]),
+    imgW: Number.isInteger(Number(saved.imgW)) && Number(saved.imgW) >= 0 && Number(saved.imgW) <= 10000 ? Number(saved.imgW) : DEFAULT_OPTIONS.imgW,
+    imgH: Number.isInteger(Number(saved.imgH)) && Number(saved.imgH) >= 0 && Number(saved.imgH) <= 10000 ? Number(saved.imgH) : DEFAULT_OPTIONS.imgH,
+    imgFit: saved.imgFit === 'contain' ? 'contain' : 'cover',
+    maxKB: num('maxKB', [0, 100, 250, 500, 1000, 2000, 5000]),
     vidRes: num('vidRes', [0, 1080, 720, 480]),
     vidQ: saved.vidQ === 'high' || saved.vidQ === 'small' ? saved.vidQ : 'normal',
     audBr: num('audBr', [128, 192, 256, 320]),
@@ -67,7 +71,7 @@ function IconLabelButton({ icon, label, variant = 'outline', ...props }: {
 }
 
 export default function App() {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const [items, setItems] = useState<Item[]>([])
   const [opts, setOpts] = useState<Options>(loadOptions)
   const [running, setRunning] = useState(false)
@@ -118,6 +122,11 @@ export default function App() {
       : { ...i, target, ...(i.status === 'done' || i.status === 'error' ? { status: 'ready', result: undefined } : {}) })))
   }
 
+  const setTrim = (id: number, trimStart: string, trimEnd: string) => {
+    setItems((list) => list.map((i) => (i.id !== id ? i
+      : { ...i, trimStart, trimEnd, ...(i.status === 'done' || i.status === 'error' ? { status: 'ready', result: undefined } : {}) })))
+  }
+
   const setPages = (id: number, pages: string) => {
     setItems((list) => list.map((i) => (i.id !== id ? i
       : { ...i, pages, ...(i.status === 'done' || i.status === 'error' ? { status: 'ready', result: undefined } : {}) })))
@@ -127,6 +136,24 @@ export default function App() {
     setItems((list) => list.map((i) => (!isConvertible(i) || i.status === 'busy' || !outputsFor(i).includes(target) ? i
       : { ...i, target, ...(i.status === 'done' || i.status === 'error' ? { status: 'ready', result: undefined } : {}) })))
   }
+
+  // ---------- Installed app: files opened from Finder / Explorer ("Open with → Converter") ----------
+  useEffect(() => {
+    const lq = (window as unknown as { launchQueue?: { setConsumer: (fn: (p: { files?: { getFile: () => Promise<File> }[] }) => void) => void } }).launchQueue
+    lq?.setConsumer(async (params) => {
+      if (params.files?.length) addFiles(await Promise.all(params.files.map((h) => h.getFile())))
+    })
+  }, [addFiles])
+
+  // ---------- "Install app" (Chrome/Edge; Safari uses File → Add to Dock) ----------
+  const [installPrompt, setInstallPrompt] = useState<{ prompt: () => Promise<unknown> } | null>(null)
+  useEffect(() => {
+    const onPrompt = (e: Event) => { e.preventDefault(); setInstallPrompt(e as unknown as { prompt: () => Promise<unknown> }) }
+    const onInstalled = () => setInstallPrompt(null)
+    window.addEventListener('beforeinstallprompt', onPrompt)
+    window.addEventListener('appinstalled', onInstalled)
+    return () => { window.removeEventListener('beforeinstallprompt', onPrompt); window.removeEventListener('appinstalled', onInstalled) }
+  }, [])
 
   // ---------- Drag & drop and paste anywhere on the page ----------
   useEffect(() => {
@@ -168,7 +195,7 @@ export default function App() {
     isCancelled: () => cancelRef.current,
     onEngine: (msg: string) => (msg ? toast.loading(msg, { id: 'engine' }) : toast.dismiss('engine')),
   })
-  const engineOpts = () => ({ ...opts, imgQ: opts.imgQ / 100 })
+  const engineOpts = () => ({ ...opts, imgQ: opts.imgQ / 100, lang })
 
   const zipAll = async () => {
     const done = itemsRef.current.filter((i) => i.status === 'done' && i.result && !i.result.print).map((i) => i.result!)
@@ -262,7 +289,7 @@ export default function App() {
 
   // Dev-only hook for automated testing (stripped from production builds).
   if (import.meta.env.DEV) {
-    Object.assign(window, { __converter: { addFiles, setTarget, setPages, runQueue, items: () => itemsRef.current, ffmpegThreaded, combine, edit: (id: number) => setEditing(itemsRef.current.find((i) => i.id === id) ?? null) } })
+    Object.assign(window, { __converter: { addFiles, setTarget, setPages, runQueue, items: () => itemsRef.current, ffmpegThreaded, combine, setTrim, edit: (id: number) => setEditing(itemsRef.current.find((i) => i.id === id) ?? null) } })
   }
 
   // ---------- Derived values ----------
@@ -287,6 +314,14 @@ export default function App() {
           </div>
           <span className="font-semibold tracking-tight max-[400px]:sr-only">Converter</span>
           <div className="ml-auto flex items-center gap-1.5">
+            {installPrompt && (
+              <TouchTooltip label={t('installApp')}>
+                <Button variant="ghost" size="icon" aria-label={t('installApp')}
+                  onClick={async () => { await installPrompt.prompt(); setInstallPrompt(null) }}>
+                  <MonitorDownIcon />
+                </Button>
+              </TouchTooltip>
+            )}
             <LanguageSelect />
             <ModeToggle />
             <StarButton />
@@ -327,6 +362,7 @@ export default function App() {
                   locked={running}
                   onTarget={(v) => setTarget(item.id, v)}
                   onPages={(v) => setPages(item.id, v)}
+                  onTrim={(a, b) => setTrim(item.id, a, b)}
                   onDownload={() => item.result && (item.result.print ? printHtml(item.result.blob) : download(item.result))}
                   onRemove={() => removeItem(item.id)}
                   onEdit={item.kind === 'pdf' && item.file ? () => setEditing(item) : undefined}

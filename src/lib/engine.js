@@ -12,7 +12,7 @@ export const isTool = (target) => PDF_TOOLS.includes(target);
 /** PDF tools that need a page list ("1-3, 5") typed next to the file. */
 export const needsPages = (target) => target === 'pdf-extract' || target === 'pdf-delete';
 /** Targets that are actions (shown as words) rather than file formats (shown as "JPG"). */
-export const isAction = (target) => isTool(target) || target === 'pdf-print';
+export const isAction = (target) => isTool(target) || target === 'pdf-print' || target === 'ocr-txt';
 
 /** Camera RAW formats: converted from the JPEG preview the camera embeds in the file. */
 export const RAW_EXTS = ['cr2', 'cr3', 'crw', 'nef', 'nrw', 'arw', 'srf', 'sr2', 'dng', 'orf', 'rw2', 'raf', 'pef', 'srw', '3fr', 'erf', 'kdc', 'mos', 'mrw', 'x3f', 'iiq', 'rwl'];
@@ -20,7 +20,7 @@ export const RAW_EXTS = ['cr2', 'cr3', 'crw', 'nef', 'nrw', 'arw', 'srf', 'sr2',
 export const KINDS = {
   image: {
     in: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'avif', 'svg', 'heic', 'heif', 'tif', 'tiff', 'ico', 'psd', 'psb', ...RAW_EXTS],
-    out: ['jpg', 'png', 'webp', 'avif', 'pdf', 'ico'],
+    out: ['jpg', 'png', 'webp', 'avif', 'pdf', 'ico', 'ocr-txt'],
   },
   video: {
     in: ['mp4', 'mov', 'm4v', 'webm', 'mkv', 'avi', 'wmv', 'flv', '3gp', 'mpg', 'mpeg', 'ts', 'mts'],
@@ -30,7 +30,7 @@ export const KINDS = {
     in: ['mp3', 'wav', 'm4a', 'aac', 'ogg', 'oga', 'flac', 'opus', 'wma', 'aiff', 'aif', 'amr', 'caf'],
     out: ['mp3', 'wav', 'm4a', 'ogg', 'flac', 'opus', 'aiff', 'm4r'],
   },
-  pdf: { in: ['pdf'], out: ['png', 'jpg', 'txt', ...PDF_TOOLS] },
+  pdf: { in: ['pdf'], out: ['png', 'jpg', 'txt', 'ocr-txt', ...PDF_TOOLS] },
   doc: { in: ['docx', 'odt', 'rtf', 'epub'], out: ['pdf-print', 'html', 'txt', 'md'] },
   sheet: { in: ['xlsx', 'xls', 'ods', 'numbers', 'csv', 'tsv'], out: ['xlsx', 'csv', 'json', 'ods', 'pdf-print', 'html', 'yaml', 'xml'] },
   data: { in: ['json', 'yaml', 'yml', 'xml'], out: ['json', 'yaml', 'xml', 'csv', 'xlsx'] },
@@ -55,9 +55,13 @@ export const MIME = {
 export const NATIVE_IMG = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'avif', 'svg', 'ico'];
 
 const canEncode = (type) => {
-  const c = document.createElement('canvas');
-  c.width = c.height = 1;
-  return c.toDataURL(type).startsWith(`data:${type}`);
+  try {
+    const c = document.createElement('canvas');
+    c.width = c.height = 1;
+    return c.toDataURL(type).startsWith(`data:${type}`);
+  } catch {
+    return false; // no canvas (e.g. in tests)
+  }
 };
 const AVIF_OK = canEncode('image/avif');
 const WEBP_OK = canEncode('image/webp');
@@ -187,7 +191,26 @@ function resetFFmpeg() {
   ffP = null;
 }
 
-async function runFFmpeg(ctx, id, input, inExt, args, outExt, { progress = true, retried = false } = {}) {
+/** "1:02.5", "62.5", "01:02:03" → seconds, or null when empty/invalid. */
+export function parseTime(text) {
+  const s = String(text ?? '').trim().replace(',', '.');
+  if (!s) return null;
+  if (!/^\d+(:\d{1,2}){0,2}(\.\d+)?$/.test(s)) return NaN;
+  return s.split(':').reduce((acc, part) => acc * 60 + Number(part), 0);
+}
+
+/** ffmpeg options for the item's trim range, and the resulting duration (for progress). */
+function trimArgs(item, t) {
+  const start = parseTime(item.trimStart);
+  const end = parseTime(item.trimEnd);
+  if (Number.isNaN(start) || Number.isNaN(end) || (start != null && end != null && end <= start)) throw new Error(t('errTrim'));
+  const args = [];
+  if (start) args.push('-ss', String(start));
+  if (end != null) args.push('-t', String(end - (start || 0)));
+  return { args, duration: end != null ? end - (start || 0) : null, start: start || 0 };
+}
+
+async function runFFmpeg(ctx, id, input, inExt, args, outExt, { progress = true, retried = false, trim = null } = {}) {
   const ff = await getFFmpeg(ctx);
   const threaded = ffThreads;
   const inName = `in_${id}.${inExt}`;
@@ -196,7 +219,7 @@ async function runFFmpeg(ctx, id, input, inExt, args, outExt, { progress = true,
   const onLog = ({ message }) => {
     if (!progress) return;
     const d = message.match(/Duration: (\d+):(\d+):(\d+(?:\.\d+)?)/);
-    if (d && !duration) duration = +d[1] * 3600 + +d[2] * 60 + +d[3];
+    if (d && !duration) duration = trim?.duration ?? Math.max(0.1, +d[1] * 3600 + +d[2] * 60 + +d[3] - (trim?.start || 0));
     const tm = message.match(/time=(\d+):(\d+):(\d+(?:\.\d+)?)/);
     if (tm && duration) ctx.onProgress((+tm[1] * 3600 + +tm[2] * 60 + +tm[3]) / duration);
   };
@@ -218,9 +241,11 @@ async function runFFmpeg(ctx, id, input, inExt, args, outExt, { progress = true,
         crashed = true;
       } else throw e;
     }
-    if (crashed) return await runFFmpeg(ctx, id, input, inExt, args, outExt, { progress, retried: true });
+    if (crashed) return await runFFmpeg(ctx, id, input, inExt, args, outExt, { progress, retried: true, trim });
     check(ctx);
     if (code !== 0) {
+      // e.g. a silent video converted to MP3: say so in plain words instead of ffmpeg's message
+      if (ffTail.some((l) => /does not contain any stream|matches no streams/i.test(l))) throw new Error(ctx.t('errNoStream'));
       const why = ffTail.filter((l) => /error|invalid|unknown|not|unsupported/i.test(l)).slice(-2).join(' · ');
       throw new Error(why || ctx.t('errCode', { code }));
     }
@@ -338,11 +363,81 @@ function drawImage(img, max, background) {
 const toBlob = (canvas, type, q, t) => new Promise((res, rej) =>
   canvas.toBlob((b) => (b ? res(b) : rej(new Error(t('errEncode')))), type, q));
 
+/**
+ * Draws an image at the size chosen in Settings: original, "max side" (o.imgMax > 0) or an exact
+ * width × height (o.imgMax === -1). With an exact size, "cover" crops from the centre to fill it and
+ * "contain" fits the whole image inside, padded with the background (or transparent).
+ */
+function drawSized(img, o, background) {
+  if (o.imgMax !== -1 || !(o.imgW > 0 || o.imgH > 0)) return drawImage(img, Math.max(0, o.imgMax), background);
+  const iw = img.naturalWidth || 1024;
+  const ih = img.naturalHeight || 1024;
+  // One side given: scale proportionally to it.
+  if (!(o.imgW > 0 && o.imgH > 0)) {
+    const s = o.imgW > 0 ? o.imgW / iw : o.imgH / ih;
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(iw * s));
+    c.height = Math.max(1, Math.round(ih * s));
+    const g = c.getContext('2d');
+    if (background) { g.fillStyle = background; g.fillRect(0, 0, c.width, c.height); }
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(img, 0, 0, c.width, c.height);
+    return c;
+  }
+  const c = document.createElement('canvas');
+  c.width = o.imgW;
+  c.height = o.imgH;
+  const g = c.getContext('2d');
+  g.imageSmoothingQuality = 'high';
+  if (background) { g.fillStyle = background; g.fillRect(0, 0, c.width, c.height); }
+  const s = o.imgFit === 'contain' ? Math.min(o.imgW / iw, o.imgH / ih) : Math.max(o.imgW / iw, o.imgH / ih);
+  const w = iw * s;
+  const h = ih * s;
+  g.drawImage(img, (o.imgW - w) / 2, (o.imgH - h) / 2, w, h);
+  return c;
+}
+
+/**
+ * Encodes a canvas, and when a maximum file size is set, searches for the highest quality that fits.
+ * If even low quality is too big (or the format is lossless, like PNG), the image is scaled down step by step.
+ */
+async function encodeImage(canvas, type, o, t, encode = (c, q) => toBlob(c, type, q, t)) {
+  const limit = (o.maxKB || 0) * 1024;
+  let blob = await encode(canvas, o.imgQ);
+  if (!limit || blob.size <= limit) return blob;
+  const lossy = type !== 'image/png';
+  let c = canvas;
+  for (let attempt = 0; attempt < 12; attempt++) {
+    if (lossy) {
+      let lo = 0.3;
+      let hi = Math.min(o.imgQ, 0.95);
+      let best = null;
+      for (let i = 0; i < 7; i++) {
+        const q = (lo + hi) / 2;
+        const b = await encode(c, q);
+        if (b.size <= limit) { best = b; lo = q; } else hi = q;
+      }
+      if (best) return best;
+    }
+    // Still too big: shrink by 15% and try again.
+    const smaller = document.createElement('canvas');
+    smaller.width = Math.max(1, Math.round(c.width * 0.85));
+    smaller.height = Math.max(1, Math.round(c.height * 0.85));
+    const g = smaller.getContext('2d');
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(c, 0, 0, smaller.width, smaller.height);
+    c = smaller;
+    blob = await encode(c, lossy ? 0.3 : 1);
+    if (blob.size <= limit) return blob;
+  }
+  return blob;
+}
+
 const OPAQUE_SRC = ['jpg', 'jpeg', 'heic', 'heif'];
 async function imageToPdfPage(pdf, item, o, ctx) {
   const img = await decodeImage(item, ctx);
   const jpgOk = OPAQUE_SRC.includes(item.ext);
-  const canvas = drawImage(img, o.imgMax, jpgOk ? '#fff' : null);
+  const canvas = drawSized(img, o, jpgOk ? '#fff' : null);
   const bytes = new Uint8Array(await (await toBlob(canvas, jpgOk ? 'image/jpeg' : 'image/png', 0.92, ctx.t)).arrayBuffer());
   const embedded = jpgOk ? await pdf.embedJpg(bytes) : await pdf.embedPng(bytes);
   // 1 px = 0.75 pt (96 dpi); PDF pages may be at most 14400 pt
@@ -799,6 +894,47 @@ async function convertText(item, target, base, outName) {
   return { blob: new Blob([txt], { type: MIME.txt }), name: outName('txt') };
 }
 
+// ---------- OCR (Tesseract) ----------
+/** Tesseract language codes for the UI languages; English is always added as a fallback. */
+const OCR_LANGS = { en: 'eng', nl: 'nld', fr: 'fra', de: 'deu', es: 'spa' };
+let ocr = null; // { worker, lang }
+let ocrProgress = () => {};
+
+async function getOcr(lang, ctx) {
+  if (ocr?.lang === lang) return ocr.worker;
+  if (ocr) { await ocr.worker.terminate().catch(() => {}); ocr = null; }
+  const { createWorker } = await import('tesseract.js');
+  const base = new URL(`${import.meta.env.BASE_URL}vendor/tesseract/`, location.href).href;
+  ctx.onEngine?.(ctx.t('ocrLoading'));
+  try {
+    const worker = await createWorker(lang.split('+'), 1 /* LSTM only */, {
+      workerPath: `${base}worker.min.js`,
+      corePath: `${base}core`,
+      workerBlobURL: false,
+      logger: (m) => { if (m.status === 'recognizing text') ocrProgress(m.progress); },
+    });
+    ocr = { worker, lang };
+    return worker;
+  } finally {
+    ctx.onEngine?.('');
+  }
+}
+
+/** Recognises text in canvases (one per page), reporting progress across all of them. */
+async function ocrCanvases(canvases, o, ctx) {
+  const lang = [...new Set([OCR_LANGS[o.lang] ?? 'eng', 'eng'])].join('+');
+  const worker = await getOcr(lang, ctx);
+  const pages = [];
+  for (const [i, c] of canvases.entries()) {
+    check(ctx);
+    ocrProgress = (p) => ctx.onProgress((i + p) / canvases.length);
+    const { data } = await worker.recognize(c);
+    pages.push(data.text.trim());
+  }
+  ocrProgress = () => {};
+  return pages;
+}
+
 // ---------- Converting ----------
 /**
  * @param {{id: number, file?: File, name: string, ext: string, kind: string | null, target: string, pages?: string}} item
@@ -850,7 +986,8 @@ export async function convert(item, o, ctx) {
 
   const animatedWebp = item.kind === 'image' && item.ext === 'gif' && target === 'webp';
   if (item.kind === 'video' || item.kind === 'audio' || animatedWebp || (item.kind === 'image' && ['mp4', 'webm'].includes(target))) {
-    const blob = await runFFmpeg(ctx, item.id, item.file, item.ext, avArgs(target, o, t), target);
+    const trim = item.kind === 'image' ? null : trimArgs(item, t);
+    const blob = await runFFmpeg(ctx, item.id, item.file, item.ext, [...(trim?.args ?? []), ...avArgs(target, o, t)], target, { trim });
     return { blob, name: outName(target) };
   }
 
@@ -864,16 +1001,21 @@ export async function convert(item, o, ctx) {
     const img = await decodeImage(item, ctx);
     ctx.onProgress(0.6);
     if (target === 'ico') return { blob: await imageToIco(img, t), name: outName('ico') };
-    const canvas = drawImage(img, o.imgMax, target === 'jpg' ? '#fff' : null);
+    if (target === 'ocr-txt') {
+      const [text] = await ocrCanvases([drawImage(img, 0, '#fff')], o, ctx);
+      return { blob: new Blob([text + '\n'], { type: MIME.txt }), name: `${base}.txt` };
+    }
+    // Re-drawing on a canvas also drops all metadata (EXIF: GPS location, camera, date).
+    const canvas = drawSized(img, o, target === 'jpg' ? '#fff' : null);
     if (target === 'avif' && !AVIF_OK) {
       // Chrome/Edge can show AVIF but not create it via canvas: use a WebAssembly encoder instead.
       const { default: encodeAvif } = await import('@jsquash/avif/encode.js');
-      const pixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
       // The quality slider is on a JPEG scale; AVIF needs lower numbers for the same visual quality.
-      const buf = await encodeAvif(pixels, { quality: Math.max(10, Math.round(o.imgQ * 100) - 25), speed: 8 });
-      return { blob: new Blob([buf], { type: MIME.avif }), name: outName('avif') };
+      const avif = async (c, q) => new Blob([await encodeAvif(c.getContext('2d').getImageData(0, 0, c.width, c.height),
+        { quality: Math.max(5, Math.round(q * 100) - 25), speed: 8 })], { type: MIME.avif });
+      return { blob: await encodeImage(canvas, MIME.avif, o, t, avif), name: outName('avif') };
     }
-    const blob = await toBlob(canvas, MIME[target], o.imgQ, t);
+    const blob = await encodeImage(canvas, MIME[target], o, t);
     if (blob.type !== MIME[target]) throw new Error(t('errNoEncode', { fmt: target.toUpperCase() }));
     return { blob, name: outName(target) };
   }
@@ -881,6 +1023,26 @@ export async function convert(item, o, ctx) {
   if (item.kind === 'pdf') {
     const lib = await pdfjs();
     const doc = await lib.getDocument({ data: new Uint8Array(await item.file.arrayBuffer()) }).promise;
+    if (target === 'ocr-txt') {
+      // Scanned PDFs: render each page at 200 dpi and read the text with OCR, one page at a time.
+      const texts = [];
+      for (let i = 1; i <= doc.numPages; i++) {
+        check(ctx);
+        const page = await doc.getPage(i);
+        const vp = page.getViewport({ scale: 200 / 72 });
+        const c = document.createElement('canvas');
+        c.width = Math.ceil(vp.width);
+        c.height = Math.ceil(vp.height);
+        const g = c.getContext('2d');
+        g.fillStyle = '#fff';
+        g.fillRect(0, 0, c.width, c.height);
+        await page.render({ canvasContext: g, viewport: vp }).promise;
+        const pageCtx = { ...ctx, onProgress: (p) => ctx.onProgress((i - 1 + (p ?? 0)) / doc.numPages) };
+        const [text] = await ocrCanvases([c], o, pageCtx);
+        texts.push(doc.numPages > 1 ? `--- ${i} ---\n${text}` : text);
+      }
+      return { blob: new Blob([texts.join('\n\n') + '\n'], { type: MIME.txt }), name: `${base}.txt` };
+    }
     if (target === 'txt') {
       const pages = [];
       for (let i = 1; i <= doc.numPages; i++) {

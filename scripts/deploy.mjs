@@ -18,6 +18,7 @@ const remote = read('git', ['remote', 'get-url', 'origin']);
 const sha = read('git', ['rev-parse', '--short', 'HEAD']);
 const dirty = read('git', ['status', '--porcelain']) !== '';
 
+run('npm', ['test']); // never publish a version that fails the unit tests
 run('npm', ['run', 'build']);
 
 const out = mkdtempSync(join(tmpdir(), 'converter-deploy-'));

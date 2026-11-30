@@ -13,12 +13,13 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 function scanJpeg(b, s) {
   let p = s + 2;
   let sof = 0;
-  while (p + 4 <= b.length) {
+  while (p + 1 < b.length) {
     if (b[p] !== 0xff) return null;
     const m = b[p + 1];
-    if (m === 0xd9) return { end: p + 2, sof };
+    if (m === 0xd9) return { end: p + 2, sof }; // end marker — may be the very last bytes of the file
     if (m === 0xff) { p++; continue; }
     if ((m >= 0xd0 && m <= 0xd7) || m === 0x01) { p += 2; continue; }
+    if (p + 4 > b.length) return null;
     const len = (b[p + 2] << 8) | b[p + 3];
     if (len < 2) return null;
     if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) sof = m;
